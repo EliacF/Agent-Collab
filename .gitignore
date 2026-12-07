@@ -1,0 +1,9 @@
+.DS_Store
+*.swp
+*.tmp
+.env
+.env.*
+!.env.example
+.agent-collab/backups/
+.agent-collab/incoming/
+.agent-collab/bin/

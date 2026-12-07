@@ -1,0 +1,24 @@
+name: Validate Agent-Collab
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Skill copies
+        run: bash scripts/sync-skills.sh --check
+
+      - name: Check shell syntax
+        run: bash -n scripts/install.sh scripts/sync-skills.sh scripts/validate.sh tests/test_installer.sh
+
+      - name: Validate package and installer
+        run: bash scripts/validate.sh --tests
