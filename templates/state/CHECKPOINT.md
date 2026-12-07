@@ -1,8 +1,9 @@
 # Checkpoint — Agent-Collab
 
-- **Tarea / ID:** 
+- **Tarea / ID:**
 - **Estado:** `EN_TRIAGE`
-- **Objetivo vigente:**
+- **Objetivo y problema real:**
+- **Diseño:** `DRAFT` / `READY` / `N/A`
 - **Punto exacto de reanudación:**
 - **Última acción completada:**
 - **Pruebas ejecutadas / resultado:**

@@ -1,57 +1,74 @@
-# Agent-Collab v4
+# Agent-Collab v4.2.0
 
 [![Validate Agent-Collab](https://github.com/EliacF/Agent-Collab/actions/workflows/validate.yml/badge.svg)](https://github.com/EliacF/Agent-Collab/actions/workflows/validate.yml)
-![Version](https://img.shields.io/badge/version-4.0.0-blue)
-![Shell](https://img.shields.io/badge/installer-Bash-informational)
+![Version](https://img.shields.io/badge/version-4.2.0-blue)
+![Installer](https://img.shields.io/badge/installer-Bash-informational)
 
-**Repositorio oficial:** [github.com/EliacF/Agent-Collab](https://github.com/EliacF/Agent-Collab)
+**Repositorio:** [github.com/EliacF/Agent-Collab](https://github.com/EliacF/Agent-Collab)
 
+Agent-Collab es un protocolo y conjunto de herramientas locales para Claude Code y Codex. Su objetivo es construir la solución correcta, no aceptar la primera idea por cortesía: descubre el proyecto, cuestiona premisas, diseña el comportamiento y los contratos, escribe tests antes del código y utiliza una contraparte independiente para revisar decisiones y cambios.
 
-**Flujo de ingeniería eficiente entre Claude Code y Codex.** Contexto bajo demanda, Test-First, auditoría independiente, handoffs compactos y protección de Git.
+La comunicación automática usa los CLI locales y sus sesiones guardadas. No necesita claves API cuando se reutiliza el login de suscripción. No conecta transcripciones privadas entre sesiones ni puede despertar una aplicación Desktop que no exponga un CLI o integración local.
 
-> Agent-Collab es un conjunto de Skills, instrucciones breves, plantillas y scripts locales. No conecta automáticamente dos suscripciones o sesiones, no necesita claves de API y no sustituye los permisos, tests, CI ni revisión humana del proyecto.
+## Qué aporta la v4.2
 
-## Qué mejora la v4
+- **Anticomplacencia:** separa problema, objetivo y solución sugerida; comprueba premisas y recomienda alternativas con evidencia.
+- **No programar a ciegas:** las tareas `STANDARD` y `HIGH-RISK` necesitan un diseño completo `READY` antes de delegar tests o implementación.
+- **Preflight automático:** reconoce manifests, estructura, indicios de frontend/backend, tests y estado Git sin ejecutar el proyecto ni leer secretos.
+- **Frontend solo cuando corresponde:** las capacidades visibles para personas necesitan un flujo de interfaz; APIs, workers y procesos de fondo no reciben una UI artificial.
+- **Contratos antes de paralelizar:** backend y frontend acuerdan API, tipos, eventos y estados antes de dividir el trabajo.
+- **Test-First por capas:** dominio, API/contrato, UI, integración y end-to-end según el impacto real.
+- **Bridge bidireccional:** Claude Code CLI puede invocar Codex CLI y Codex CLI puede invocar Claude Code CLI.
+- **Control de permisos:** auditoría y planificación en solo lectura; tests e implementación requieren `--allow-write`.
+- **Automatización acotada:** máximo dos rondas, bloqueo de llamadas anidadas y concurrencia, watcher limitado y fallback manual.
+- **Instalador conservador:** preserva instrucciones y estado existentes; las actualizaciones requieren opciones explícitas y backups.
 
-- **Contexto bajo demanda:** no obliga a leer todos los documentos de estado en cada tarea.
-- **Una Skill, dos agentes:** una fuente maestra sincronizada con los directorios de Skills de Claude Code y Codex.
-- **Tres modos de trabajo:** `QUICK`, `STANDARD` y `HIGH-RISK`, según alcance e impacto.
-- **Verificación proporcional:** primero pruebas focalizadas; suite completa solo cuando aporta valor por alcance o riesgo.
-- **Test-First sin trampas:** pruebas antes de implementar cambios de comportamiento; nunca se debilitan para esconder fallos.
-- **Auditoría independiente:** el autor no se declara revisor independiente de su propio cambio.
-- **Handoff compacto:** contexto suficiente para auditar, sin copiar el repositorio entero.
-- **Estado mínimo:** checkpoint, handoff, mapa y ledger se consultan y actualizan solo cuando sirven.
-- **Instalador conservador:** preserva instrucciones y registros existentes; las Skills se actualizan con backup y consentimiento explícito.
-- **Sin dependencias de aplicación:** scripts Bash y utilidades estándar.
-
-## Diseño
+## Flujo de trabajo
 
 ```text
-Solicitud
-   │
-   ▼
-Contexto bajo demanda ──► Git + instrucciones + archivos relacionados
-   │
-   ▼
-Triage ──► QUICK / STANDARD / HIGH-RISK
-   │
-   ▼
-Contrato y tests previos (si cambia comportamiento)
-   │
-   ▼
-Cambio mínimo y nativo
-   │
-   ▼
-Verificación focalizada + revisión del diff
-   │
-   ├──► Handoff a la contraparte (cuando esté disponible)
-   │
-   ▼
-Estado mínimo: ledger / checkpoint / mapa
-   │
-   ▼
-Commit / push / deploy solo con permisos y aprobación
+Solicitud desde Claude Code o Codex
+             │
+             ▼
+      Preflight del proyecto
+             │
+             ▼
+     Triage: QUICK / STANDARD / HIGH-RISK
+             │
+             ▼
+   Cuestionar la premisa y definir el problema
+             │
+             ▼
+    Diseño: flujos, arquitectura y criterios
+             │
+             ▼
+ Contratos API/types/eventos + decisión de UI
+             │
+             ▼
+   Revisión de diseño por la contraparte
+             │
+             ▼
+    Tests primero: backend / API / UI / E2E
+             │
+             ▼
+ Implementación por módulos y límites claros
+             │
+             ▼
+    Integración + auditoría independiente
+             │
+             ▼
+ Verificación final y registro de discrepancias
+             │
+             ▼
+ Commit / push / deploy con autorización
 ```
+
+### Regla frontend/backend
+
+No se crea un frontend por cada backend de forma automática. Primero se identifica quién consume la capacidad:
+
+- Si una persona debe utilizarla, se diseña la pantalla, interacción, estados y conexión al backend.
+- Si es una API para otro sistema, un worker o una integración de fondo, puede no haber frontend; el diseño debe explicar por qué.
+- Cuando existen ambas capas, se define primero el contrato compartido y después se desarrollan en paralelo con límites de archivos claros.
 
 ## Estructura
 
@@ -60,18 +77,21 @@ Commit / push / deploy solo con permisos y aprobación
 ├── skills/agent-collab/SKILL.md              # fuente maestra
 ├── .claude/skills/agent-collab/SKILL.md      # Claude Code
 ├── .agents/skills/agent-collab/SKILL.md      # Codex
-├── templates/state/                          # archivos iniciales .agent-collab/
-├── integrations/                              # fragmentos para instrucciones existentes
+├── templates/state/                          # DESIGN, HANDOFF, LEDGER, etc.
+├── integrations/                              # fragmentos de instrucciones
 ├── examples/
 ├── scripts/
 │   ├── install.sh
 │   ├── sync-skills.sh
-│   └── validate.sh
-├── tests/test_installer.sh
-├── .github/
-│   ├── ISSUE_TEMPLATE/                      # Bug y feature request
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── workflows/validate.yml
+│   ├── validate.sh
+│   ├── preflight.sh
+│   ├── design-check.sh
+│   └── bridge.sh
+├── tests/
+│   ├── test_installer.sh
+│   ├── test_bridge.sh
+│   └── test_design.sh
+├── .github/workflows/validate.yml
 ├── AGENTS.md
 ├── CLAUDE.md
 ├── CHANGELOG.md
@@ -79,167 +99,209 @@ Commit / push / deploy solo con permisos y aprobación
 └── SECURITY.md
 ```
 
-La fuente maestra está en `skills/agent-collab/SKILL.md`. Ejecuta `bash scripts/sync-skills.sh` tras modificarla. `--check` verifica que las copias de ambos agentes no se hayan desincronizado.
-
-## Requisitos
-
-- Bash.
-- `cp`, `cmp`, `grep`, `date`, `mktemp` y utilidades estándar.
-- Git es opcional; se usa solo para mostrar el estado del repositorio.
-- No se instalan dependencias del proyecto ni se requieren claves de API.
-
-Probado con Bash en un entorno Linux. En macOS y otros entornos POSIX con Bash, revisa el resultado del validador antes de usarlo en un repositorio importante.
-
-## Instalación
-
-### 1. Clona el repositorio
-
-```bash
-git clone https://github.com/EliacF/Agent-Collab.git
-cd Agent-Collab
-```
-
-### 2. Instálalo en el proyecto
-
-Desde la carpeta del paquete:
-
-```bash
-bash scripts/install.sh --target /ruta/al/proyecto
-```
-
-Para instalar en la carpeta actual:
-
-```bash
-bash scripts/install.sh --target .
-```
-
-Simula el plan sin escribir archivos:
-
-```bash
-bash scripts/install.sh --target /ruta/al/proyecto --dry-run
-```
-
-El instalador:
-- instala Skills en `.claude/skills/` y `.agents/skills/`;
-- crea `CLAUDE.md`, `AGENTS.md` y plantillas de estado solo cuando faltan;
-- nunca sobrescribe instrucciones ni estado ya existente;
-- deja la nueva Skill en `.agent-collab/incoming/` si encuentra una versión distinta;
-- permite actualizar las Skills con `--update-skills`, guardando antes una copia en `.agent-collab/backups/`.
-
-### 3. Actualizar Skills
-
-Primero inspecciona las copias entrantes o el diff. Después, para reemplazar ambas Skills instaladas con copia de seguridad:
-
-```bash
-bash scripts/install.sh --target /ruta/al/proyecto --update-skills
-```
-
-`CLAUDE.md`, `AGENTS.md` y los registros de estado existentes no se reemplazan. Integra manualmente los fragmentos de `.agent-collab/integrations/` cuando ya tengas instrucciones personalizadas.
-
-## Enlaces del proyecto
-
-- [Repositorio GitHub](https://github.com/EliacF/Agent-Collab)
-- [Issues](https://github.com/EliacF/Agent-Collab/issues)
-- [Pull requests](https://github.com/EliacF/Agent-Collab/pulls)
-- [Ejecuciones de validación](https://github.com/EliacF/Agent-Collab/actions)
-
-## Uso
-
-### Claude Code
-
-La Skill está en `.claude/skills/agent-collab/`. Puedes invocarla con:
-
-```text
-/agent-collab Corrige este bug. Inspecciona solo el área afectada, escribe primero una prueba de regresión y no modifiques archivos fuera del scope.
-```
-
-### Codex
-
-La Skill está en `.agents/skills/`. Pide a Codex que la use:
-
-```text
-Usa la Skill agent-collab. Audita este diff como revisor independiente. Verifica el estado real del repositorio, los criterios de aceptación y los resultados de tests; no confíes solo en el handoff.
-```
-
-Ambos agentes deben tener acceso al mismo repositorio para inspeccionar el mismo diff. Si trabajan en sesiones separadas, el traspaso suele ser manual: copia el contenido de `.agent-collab/HANDOFF.md` a la otra sesión o usa una integración que hayas configurado expresamente.
-
-## Modos de trabajo
-
-| Modo | Cuándo | Qué hace |
-|---|---|---|
-| `QUICK` | Cambio pequeño y reversible | Inspección focalizada, cambio y comprobación específica |
-| `STANDARD` | Bug, feature o varios archivos | Criterios, tests previos, cambio, pruebas y revisión |
-| `HIGH-RISK` | Seguridad, permisos, datos, migraciones o producción | Análisis de impacto, pruebas específicas, revisión independiente y plan de rollback |
-
-La Skill clasifica además tipo de tarea (`BUG`, `FEATURE`, `REFACTOR`, `SECURITY`, `DOCS`, etc.), prioridad y riesgo. No exige documentación extensa para una tarea trivial.
-
-## Scripts
-
-### Sincronizar Skills del repositorio
+La fuente maestra es `skills/agent-collab/SKILL.md`. Después de editarla, sincroniza las dos copias:
 
 ```bash
 bash scripts/sync-skills.sh
 bash scripts/sync-skills.sh --check
 ```
 
-### Validar paquete o instalación
+## Requisitos
 
-Desde el paquete:
+- Bash y utilidades estándar (`cp`, `cmp`, `grep`, `awk`, `sed`, `mktemp`, `date`).
+- Git es recomendable para obtener estado y metadatos de cambios.
+- Para bridge automático: `codex` y/o `claude` instalados en el mismo entorno y autenticados con sus sesiones locales.
+- Codex usa `codex login` y el acceso de ChatGPT; Claude Code usa `claude auth login` y la sesión claude.ai.
+- No se instalan dependencias pesadas ni se requieren API keys al reutilizar esas sesiones.
+
+Las pruebas del paquete usan CLIs simulados; no consumen uso de las suscripciones. No equivalen a una prueba real de extremo a extremo con cuentas autenticadas.
+
+## Instalación
 
 ```bash
-bash scripts/validate.sh
+git clone https://github.com/EliacF/Agent-Collab.git
+cd Agent-Collab
+bash scripts/install.sh --target /ruta/al/proyecto
+```
+
+Instalar en el directorio actual:
+
+```bash
+bash scripts/install.sh --target .
+```
+
+Simular la instalación sin escribir:
+
+```bash
+bash scripts/install.sh --target /ruta/al/proyecto --dry-run
+```
+
+El instalador crea Skills, instrucciones breves, plantillas y helpers si faltan. Nunca sobrescribe `CLAUDE.md`, `AGENTS.md` ni el estado de trabajo existentes. Las Skills distintas se dejan en `incoming/` salvo `--update-skills`; el bridge requiere `--update-bridge`; preflight/design-check requieren `--update-tools`. Cada actualización explícita conserva una copia anterior.
+
+### Actualizar una instalación existente
+
+```bash
+bash scripts/install.sh \
+  --target /ruta/al/proyecto \
+  --update-skills \
+  --update-bridge \
+  --update-tools
+```
+
+Revisa antes los backups y las instrucciones propias del proyecto.
+
+## Uso: diseño antes de código
+
+### 1. Descubrir el proyecto
+
+```bash
+bash .agent-collab/bin/preflight.sh \
+  --dir . \
+  --output .agent-collab/PREFLIGHT.md
+```
+
+El informe identifica señales de stack, frontend/backend, contratos, tests y estado Git. No ejecuta comandos de build ni abre `.env` o secretos. Puede incluir la ruta local, la rama y el número de cambios; se guarda como archivo ignorado por Git. Comprueba los archivos reales antes de concluir la arquitectura.
+
+### 2. Completar el diseño
+
+Rellena `.agent-collab/DESIGN.md` con:
+
+- Problema y resultado esperado.
+- Evidencia del código actual.
+- Usuarios y flujos.
+- Criterios de aceptación.
+- Arquitectura y límites.
+- Backend y contratos API.
+- Frontend/UI o motivo explícito por el que no aplica.
+- Plan de tests Test-First.
+- Riesgos, alternativas y fases.
+
+El diseño comienza como `DRAFT`. Solo cuando esté contrastado y listo se cambia a `Estado: READY` dentro de la sección `Decisión y estado`.
+
+Validarlo:
+
+```bash
+bash .agent-collab/bin/design-check.sh \
+  --file .agent-collab/DESIGN.md \
+  --mode STANDARD
+```
+
+El gate comprueba la estructura y que el estado sea `READY`; no demuestra por sí solo que la arquitectura sea buena. La revisión de contenido la realizan el agente responsable y la contraparte cuando corresponda.
+
+### 3. Invocar la contraparte
+
+Claude Code → Codex:
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to codex --role plan --mode STANDARD --round 1
+```
+
+Codex → Claude Code:
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to claude --role plan --mode STANDARD --round 1
+```
+
+El rol `plan` debe cuestionar premisas, revisar arquitectura, contratos, criterios y necesidad de UI. El agente principal resuelve las discrepancias con evidencia y actualiza el diseño.
+
+### 4. Tests e implementación
+
+Para tareas `STANDARD` y `HIGH-RISK`, el bridge bloquea `test` e `implement` si `DESIGN.md` no está completo y `READY`.
+
+Tests (escritura solo en tests/fixtures):
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to codex --role test --allow-write --mode STANDARD --round 1
+```
+
+Implementación:
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to claude --role implement --allow-write --mode STANDARD --round 1
+```
+
+El CLI destino recibe el handoff y el diseño, además de metadatos Git. No recibe por defecto el diff completo. Inspecciona el diff real en el workspace. Backend y frontend deben seguir el mismo contrato compartido.
+
+### 5. Auditoría final
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to codex --role audit --mode STANDARD --round 1
+```
+
+La revisión independiente debe listar veredicto, hallazgos con archivo/línea, evidencia y pruebas ejecutadas/no ejecutadas. Máximo dos rondas por desacuerdo.
+
+## Roles y permisos
+
+| Rol | Acceso | Propósito |
+|---|---|---|
+| `plan` | Solo lectura | Cuestionar la idea y proponer diseño/alternativas |
+| `audit` | Solo lectura | Revisar diff y entregar hallazgos independientes |
+| `test` | `--allow-write` obligatorio | Crear/ejecutar pruebas sin modificar módulos de producción |
+| `implement` | `--allow-write` obligatorio | Implementar el scope definido por el diseño |
+
+Codex usa sandbox `read-only` para plan/audit y `workspace-write` con aprobaciones `on-request` para tareas con escritura. Claude Code usa modo `plan` para lectura y `acceptEdits` con prompts no aprobados denegados para escritura. No se usa YOLO ni se salta el sandbox.
+
+**Advertencia Codex:** si el proyecto ya es de confianza, puede cargar `.codex/config.toml` y MCP del proyecto. Esos servidores pueden ejecutar acciones fuera del sandbox. Revisa esa configuración antes de usar el bridge. En Claude, el bridge restringe fuentes de configuración y desactiva MCP del proyecto; revisa también los permisos de usuario.
+
+## Rondas y watcher
+
+El límite por tarea es de dos rondas:
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to claude --role audit --mode STANDARD --round 2 --max-rounds 2
+```
+
+Watcher acotado:
+
+```bash
+bash .agent-collab/bin/bridge.sh \
+  --to codex --role audit --watch \
+  --watch-interval 2 --watch-timeout 900 --max-rounds 2
+```
+
+El watcher observa cambios de `HANDOFF.md` y requiere CLI instalado y autenticado. No puede abrir aplicaciones Desktop puras. Si no encuentra la CLI, devuelve el código `3` y conserva el handoff para transferencia manual.
+
+## Scripts y validación
+
+```bash
+bash scripts/sync-skills.sh --check
 bash scripts/validate.sh --tests
 ```
 
-Para validar un proyecto donde ya está instalado:
-
-```bash
-bash scripts/validate.sh --target /ruta/al/proyecto
-```
-
-O usa la copia instalada:
-
-```bash
-bash .agent-collab/bin/validate.sh .
-```
-
-### Qué valida
-
-- Presencia de las Skills de Claude y Codex.
-- Metadatos básicos de `SKILL.md`.
-- Sincronización de las dos copias y de la fuente maestra cuando exista.
-- Sintaxis Bash de los scripts presentes.
-- Estado Git, si está disponible.
-- Con `--tests`, comportamiento del instalador en un directorio temporal.
-
-El validador no ejecuta la suite del proyecto, no certifica seguridad y no afirma que la auditoría cruzada haya ocurrido.
+El validador comprueba metadatos de Skill, sincronización Claude/Codex, sintaxis Bash, instalación conservadora, diseño, preflight y bridge usando CLIs simulados. No certifica que las sesiones reales de Claude/Codex estén autenticadas ni que la aplicación del usuario pase sus propios tests.
 
 ## Estado compartido
 
-Los archivos se consultan bajo demanda:
-
-| Archivo | Uso |
+| Archivo | Función |
 |---|---|
-| `.agent-collab/CHECKPOINT.md` | Reanudar una tarea que quedó abierta |
-| `.agent-collab/HANDOFF.md` | Transferir una tarea a otro agente |
-| `.agent-collab/MAPA_CODIGO.md` | Localizar archivos/símbolos relevantes |
-| `.agent-collab/LEDGER.md` | Decisiones, bloqueos, discrepancias y resultados |
+| `.agent-collab/PREFLIGHT.md` | Inventario técnico ligero generado por preflight |
+| `.agent-collab/DESIGN.md` | Diseño y contratos de una tarea en curso |
+| `.agent-collab/HANDOFF.md` | Transferencia activa entre agentes |
+| `.agent-collab/CHECKPOINT.md` | Reanudación de trabajo abierto |
+| `.agent-collab/MAPA_CODIGO.md` | Rutas y símbolos relevantes |
+| `.agent-collab/LEDGER.md` | Decisiones, discrepancias y verificación |
 
-No son una copia del código ni un registro de cada comando. No guardes secretos, `.env`, tokens, datos personales ni dumps de producción. Revisa estos archivos antes de versionarlos en un repositorio público.
+No guardes secretos, tokens, `.env`, dumps ni datos personales en estos archivos.
 
-## Seguridad y límites reales
+## Seguridad y límites
 
-- Una Skill instruye al agente; no puede garantizar por sí sola el cumplimiento. Refuerza controles sensibles con permisos, revisión humana y CI.
-- La auditoría independiente requiere otra instancia/agente real. La auto-revisión no cuenta como revisión cruzada.
-- No se simula una conexión entre cuentas o suscripciones. No se necesita ni se presupone una API key.
-- Ningún `git push`, despliegue, operación destructiva o cambio remoto se realiza sin autorización explícita para esa operación.
-- Los handoffs y los registros deben excluir secretos y datos sensibles.
-- No se deben instalar herramientas ni dependencias automáticamente solo para hacer que el paquete parezca más completo.
+- La Skill guía al agente, pero no sustituye permisos, sandbox, CI ni revisión humana.
+- Una auto-revisión no es una auditoría independiente.
+- El bridge reutiliza sesiones locales y no crea ni almacena API keys.
+- La automatización CLI no comparte transcripciones privadas ni puede controlar Desktop sin una interfaz de automatización real.
+- Ningún `git push`, despliegue u operación destructiva ocurre sin autorización explícita.
+- Revisa scripts, instrucciones, MCP y hooks antes de ejecutar agentes en un repositorio no confiable.
 
 ## Contribuir
 
-Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Antes de enviar una PR, sincroniza Skills, valida el paquete y ejecuta las pruebas del instalador.
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Edita la Skill maestra, ejecuta `bash scripts/sync-skills.sh` y valida con `bash scripts/validate.sh --tests`.
 
 ## Licencia
 
-El paquete no declara una licencia todavía. Elige y añade una licencia antes de permitir reutilización pública. No asumas que publicar en GitHub concede automáticamente derechos de reutilización.
+No se ha añadido una licencia. Decide y añade una licencia antes de permitir reutilización pública; publicar el código no concede automáticamente derechos de reutilización.

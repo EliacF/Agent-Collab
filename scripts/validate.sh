@@ -51,7 +51,7 @@ ok()   { printf '  [OK]   %s\n' "$1"; }
 warn() { printf '  [WARN] %s\n' "$1"; WARNINGS=$((WARNINGS + 1)); }
 fail() { printf '  [FAIL] %s\n' "$1"; ERRORS=$((ERRORS + 1)); }
 
-printf 'Agent-Collab v4 validation: %s\n' "$TARGET"
+printf 'Agent-Collab v4.2 validation: %s\n' "$TARGET"
 
 claude_skill="$TARGET/.claude/skills/agent-collab/SKILL.md"
 codex_skill="$TARGET/.agents/skills/agent-collab/SKILL.md"
@@ -62,9 +62,10 @@ done
 if [[ -f "$claude_skill" ]]; then
   grep -q '^name: agent-collab$' "$claude_skill" && ok 'Skill name metadata' || fail 'invalid/missing Skill name'
   grep -q '^description:' "$claude_skill" && ok 'Skill description metadata' || fail 'missing Skill description'
-  grep -q '## 1. Regla principal: contexto bajo demanda' "$claude_skill" && ok 'context-on-demand policy' || fail 'context-on-demand section missing'
-  grep -q '## 4. Contrato y Test-First' "$claude_skill" && ok 'Test-First policy' || fail 'Test-First section missing'
-  grep -q '## 7. Colaboración Claude' "$claude_skill" && ok 'cross-agent handoff policy' || fail 'cross-agent section missing'
+  grep -q '## 1. Anticomplacencia' "$claude_skill" && ok 'anti-sycophancy policy' || fail 'anti-sycophancy section missing'
+  grep -q '## 4. Design-First' "$claude_skill" && ok 'design-first gate' || fail 'design-first section missing'
+  grep -q '## 8. Automatización Claude Code' "$claude_skill" && ok 'cross-agent automation policy' || fail 'cross-agent automation section missing'
+  grep -q 'No impongas un frontend a cada backend' "$claude_skill" && ok 'frontend/backend applicability policy' || fail 'frontend/backend applicability section missing'
 fi
 
 if [[ -f "$claude_skill" && -f "$codex_skill" ]]; then
@@ -77,7 +78,7 @@ if [[ -f "$canonical" ]]; then
   cmp -s "$canonical" "$codex_skill" && ok 'canonical/Codex Skill synchronized' || fail 'canonical and Codex Skill differ'
 fi
 
-for file in "$TARGET/scripts/install.sh" "$TARGET/scripts/sync-skills.sh" "$TARGET/scripts/validate.sh"; do
+for file in "$TARGET/scripts/install.sh" "$TARGET/scripts/sync-skills.sh" "$TARGET/scripts/validate.sh" "$TARGET/scripts/bridge.sh" "$TARGET/scripts/preflight.sh" "$TARGET/scripts/design-check.sh" "$TARGET/.agent-collab/bin/bridge.sh" "$TARGET/.agent-collab/bin/preflight.sh" "$TARGET/.agent-collab/bin/design-check.sh"; do
   if [[ -f "$file" ]]; then
     if bash -n "$file"; then ok "Bash syntax: ${file#"$TARGET"/}"; else fail "Bash syntax: ${file#"$TARGET"/}"; fi
   fi
@@ -95,11 +96,13 @@ else
 fi
 
 if (( RUN_TESTS )); then
-  if [[ -f "$TARGET/tests/test_installer.sh" ]]; then
-    if bash "$TARGET/tests/test_installer.sh"; then ok 'installer regression tests'; else fail 'installer regression tests'; fi
-  else
-    warn 'installer tests not found in target; skipped'
-  fi
+  for test_file in "$TARGET/tests/test_installer.sh" "$TARGET/tests/test_bridge.sh" "$TARGET/tests/test_design.sh"; do
+    if [[ -f "$test_file" ]]; then
+      if bash "$test_file"; then ok "regression tests: ${test_file#"$TARGET"/}"; else fail "regression tests: ${test_file#"$TARGET"/}"; fi
+    else
+      warn "test not found: ${test_file#"$TARGET"/}; skipped"
+    fi
+  done
 fi
 
 printf '\nSummary: %s error(s), %s warning(s).\n' "$ERRORS" "$WARNINGS"

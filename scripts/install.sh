@@ -3,14 +3,16 @@ set -Eeuo pipefail
 
 usage() {
   cat <<'EOF'
-Agent-Collab v4 installer
+Agent-Collab v4.2 installer
 
 Usage:
-  bash scripts/install.sh [--target PATH] [--update-skills] [--dry-run]
+  bash scripts/install.sh [--target PATH] [--update-skills] [--update-bridge] [--update-tools] [--dry-run]
 
 Options:
   --target PATH     Project root (default: current directory).
   --update-skills   Replace both installed Skill copies after timestamped backups.
+  --update-bridge   Replace the installed bridge after a timestamped backup.
+  --update-tools    Replace preflight/design-check helpers after timestamped backups.
   --dry-run         Show intended changes without writing files.
   -h, --help        Show this help.
 
@@ -21,6 +23,8 @@ EOF
 
 TARGET="$PWD"
 UPDATE_SKILLS=0
+UPDATE_BRIDGE=0
+UPDATE_TOOLS=0
 DRY_RUN=0
 
 while (($#)); do
@@ -30,6 +34,10 @@ while (($#)); do
       TARGET="$2"; shift 2 ;;
     --update-skills)
       UPDATE_SKILLS=1; shift ;;
+    --update-bridge)
+      UPDATE_BRIDGE=1; shift ;;
+    --update-tools)
+      UPDATE_TOOLS=1; shift ;;
     --dry-run)
       DRY_RUN=1; shift ;;
     -h|--help)
@@ -39,11 +47,11 @@ while (($#)); do
   esac
 done
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 CANONICAL="$PACKAGE_ROOT/skills/agent-collab/SKILL.md"
 
-for source in "$CANONICAL" "$PACKAGE_ROOT/CLAUDE.md" "$PACKAGE_ROOT/AGENTS.md"; do
+for source in "$CANONICAL" "$PACKAGE_ROOT/CLAUDE.md" "$PACKAGE_ROOT/AGENTS.md" "$PACKAGE_ROOT/scripts/bridge.sh" "$PACKAGE_ROOT/scripts/preflight.sh" "$PACKAGE_ROOT/scripts/design-check.sh"; do
   [[ -f "$source" ]] || { echo "ERROR: package file missing: $source" >&2; exit 1; }
 done
 
@@ -56,17 +64,39 @@ if (( DRY_RUN )); then
   else
     printf 'Las Skills existentes distintas se conservarán y la versión entrante se dejará en .agent-collab/incoming/.\n'
   fi
+  if (( UPDATE_BRIDGE )); then
+    printf 'El bridge instalado se actualizaría con backup previo.\n'
+  else
+    printf 'Un bridge existente distinto se conservará y la versión entrante se dejará en .agent-collab/incoming/.\n'
+  fi
+  if (( UPDATE_TOOLS )); then
+    printf 'Los helpers preflight/design-check se actualizarían con backup previo.\n'
+  else
+    printf 'Los helpers existentes se conservarán salvo que falten.\n'
+  fi
   exit 0
 fi
 
 mkdir -p "$TARGET"
 TARGET="$(cd -- "$TARGET" && pwd)"
 
+assert_no_symlink_parents() {
+  local dst="$1" parent
+  parent="$(dirname -- "$dst")"
+  while [[ "$parent" != "$TARGET" && "$parent" == "$TARGET"/* ]]; do
+    [[ ! -L "$parent" ]] || { echo "ERROR: refusing symlink parent: $parent" >&2; exit 1; }
+    parent="$(dirname -- "$parent")"
+  done
+}
+
 copy_if_missing() {
   local src="$1" dst="$2" rel
-  rel="\${dst#"$TARGET"/}"
+  rel="${dst#"$TARGET"/}"
+  assert_no_symlink_parents "$dst"
   mkdir -p "$(dirname -- "$dst")"
-  if [[ ! -e "$dst" ]]; then
+  if [[ -L "$dst" ]]; then
+    printf '[PRESERVED] %s (symlink; refusing to follow it)\n' "$rel"
+  elif [[ ! -e "$dst" ]]; then
     cp "$src" "$dst"
     printf '[INSTALLED] %s\n' "$rel"
   elif cmp -s "$src" "$dst"; then
@@ -79,7 +109,7 @@ copy_if_missing() {
 unique_path() {
   local base="$1" candidate="$1" n=1
   while [[ -e "$candidate" ]]; do
-    candidate="\${base%.*}-$n.\${base##*.}"
+    candidate="${base%.*}-$n.${base##*.}"
     ((n += 1))
   done
   printf '%s' "$candidate"
@@ -89,6 +119,7 @@ install_skill() {
   local relative destination backup incoming agent
   relative="$1"
   destination="$TARGET/$relative"
+  assert_no_symlink_parents "$destination"
   case "$relative" in
     .claude/*) agent="claude" ;;
     .agents/*) agent="codex" ;;
@@ -96,13 +127,13 @@ install_skill() {
   esac
   mkdir -p "$(dirname -- "$destination")"
 
-  if [[ ! -e "$destination" ]]; then
+  if [[ ! -e "$destination" && ! -L "$destination" ]]; then
     cp "$CANONICAL" "$destination"
     printf '[INSTALLED] %s\n' "$relative"
     return
   fi
 
-  if cmp -s "$CANONICAL" "$destination"; then
+  if [[ ! -L "$destination" ]] && cmp -s "$CANONICAL" "$destination"; then
     printf '[UNCHANGED] %s\n' "$relative"
     return
   fi
@@ -112,13 +143,13 @@ install_skill() {
     backup="$(unique_path "$TARGET/.agent-collab/backups/SKILL-$agent-$(date '+%Y%m%d-%H%M%S').md")"
     cp "$destination" "$backup"
     cp "$CANONICAL" "$destination"
-    printf '[UPDATED] %s (backup: %s)\n' "$relative" "\${backup#"$TARGET"/}"
+    printf '[UPDATED] %s (backup: %s)\n' "$relative" "${backup#"$TARGET"/}"
   else
     mkdir -p "$TARGET/.agent-collab/incoming"
-    incoming="$(unique_path "$TARGET/.agent-collab/incoming/SKILL-v4-$agent.md")"
+    incoming="$(unique_path "$TARGET/.agent-collab/incoming/SKILL-v4.2-$agent.md")"
     cp "$CANONICAL" "$incoming"
     printf '[STAGED] %s differs; existing copy preserved; incoming: %s\n' \
-      "$relative" "\${incoming#"$TARGET"/}"
+      "$relative" "${incoming#"$TARGET"/}"
   fi
 }
 
@@ -136,13 +167,66 @@ if [[ -e "$TARGET/AGENTS.md" ]]; then
   copy_if_missing "$PACKAGE_ROOT/integrations/AGENTS.md" "$TARGET/.agent-collab/integrations/AGENTS.md"
 fi
 
-for name in CHECKPOINT.md HANDOFF.md MAPA_CODIGO.md LEDGER.md README.md; do
+for name in CHECKPOINT.md HANDOFF.md MAPA_CODIGO.md LEDGER.md README.md DESIGN.md; do
   copy_if_missing "$PACKAGE_ROOT/templates/state/$name" "$TARGET/.agent-collab/$name"
 done
 
 copy_if_missing "$PACKAGE_ROOT/scripts/validate.sh" "$TARGET/.agent-collab/bin/validate.sh"
 chmod +x "$TARGET/.agent-collab/bin/validate.sh" 2>/dev/null || true
 
-printf '\nAgent-Collab v4 instalado/preparado en: %s\n' "$TARGET"
-printf 'Validación: bash .agent-collab/bin/validate.sh "%s"\n' "$TARGET"
+# Install or stage the bridge separately; never overwrite a user-owned bridge by default.
+BRIDGE_SOURCE="$PACKAGE_ROOT/scripts/bridge.sh"
+BRIDGE_DEST="$TARGET/.agent-collab/bin/bridge.sh"
+assert_no_symlink_parents "$BRIDGE_DEST"
+mkdir -p "$(dirname -- "$BRIDGE_DEST")"
+if [[ ! -e "$BRIDGE_DEST" && ! -L "$BRIDGE_DEST" ]]; then
+  cp "$BRIDGE_SOURCE" "$BRIDGE_DEST"
+  chmod +x "$BRIDGE_DEST"
+  printf '[INSTALLED] .agent-collab/bin/bridge.sh\n'
+elif [[ ! -L "$BRIDGE_DEST" ]] && cmp -s "$BRIDGE_SOURCE" "$BRIDGE_DEST"; then
+  chmod +x "$BRIDGE_DEST"
+  printf '[UNCHANGED] .agent-collab/bin/bridge.sh\n'
+elif (( UPDATE_BRIDGE )) && [[ ! -L "$BRIDGE_DEST" ]]; then
+  mkdir -p "$TARGET/.agent-collab/backups"
+  BRIDGE_BACKUP="$(unique_path "$TARGET/.agent-collab/backups/bridge-$(date '+%Y%m%d-%H%M%S').sh")"
+  cp "$BRIDGE_DEST" "$BRIDGE_BACKUP"
+  cp "$BRIDGE_SOURCE" "$BRIDGE_DEST"
+  chmod +x "$BRIDGE_DEST"
+  printf '[UPDATED] .agent-collab/bin/bridge.sh (backup: %s)\n' "${BRIDGE_BACKUP#"$TARGET"/}"
+else
+  mkdir -p "$TARGET/.agent-collab/incoming"
+  BRIDGE_INCOMING="$(unique_path "$TARGET/.agent-collab/incoming/bridge-v4.2.sh")"
+  cp "$BRIDGE_SOURCE" "$BRIDGE_INCOMING"
+  chmod +x "$BRIDGE_INCOMING"
+  printf '[STAGED] existing bridge preserved; incoming: %s\n' "${BRIDGE_INCOMING#"$TARGET"/}"
+fi
+
+# Install/update discovery and design gate helpers. Existing copies need explicit --update-tools.
+for TOOL in preflight.sh design-check.sh; do
+  TOOL_SOURCE="$PACKAGE_ROOT/scripts/$TOOL"
+  TOOL_DEST="$TARGET/.agent-collab/bin/$TOOL"
+  assert_no_symlink_parents "$TOOL_DEST"
+  if [[ ! -e "$TOOL_DEST" && ! -L "$TOOL_DEST" ]]; then
+    cp "$TOOL_SOURCE" "$TOOL_DEST"
+    chmod +x "$TOOL_DEST"
+    printf '[INSTALLED] .agent-collab/bin/%s\n' "$TOOL"
+  elif [[ ! -L "$TOOL_DEST" ]] && cmp -s "$TOOL_SOURCE" "$TOOL_DEST"; then
+    chmod +x "$TOOL_DEST"
+    printf '[UNCHANGED] .agent-collab/bin/%s\n' "$TOOL"
+  elif (( UPDATE_TOOLS )) && [[ ! -L "$TOOL_DEST" ]]; then
+    mkdir -p "$TARGET/.agent-collab/backups"
+    TOOL_BACKUP="$(unique_path "$TARGET/.agent-collab/backups/$TOOL-$(date '+%Y%m%d-%H%M%S').bak")"
+    cp "$TOOL_DEST" "$TOOL_BACKUP"
+    cp "$TOOL_SOURCE" "$TOOL_DEST"
+    chmod +x "$TOOL_DEST"
+    printf '[UPDATED] .agent-collab/bin/%s (backup: %s)\n' "$TOOL" "${TOOL_BACKUP#"$TARGET"/}"
+  else
+    printf '[PRESERVED] .agent-collab/bin/%s (use --update-tools to replace)\n' "$TOOL"
+  fi
+done
+
+printf '\nAgent-Collab v4.2 instalado/preparado en: %s\n' "$TARGET"
+printf 'Preflight: bash .agent-collab/bin/preflight.sh --dir "%s"\n' "$TARGET"
+printf 'Design gate: bash .agent-collab/bin/design-check.sh --file .agent-collab/DESIGN.md\n'
+printf 'Bridge: bash .agent-collab/bin/bridge.sh --to codex|claude --role audit\n'
 printf 'Nota: revisa e integra los fragmentos de .agent-collab/integrations/ si ya tenías instrucciones propias.\n'

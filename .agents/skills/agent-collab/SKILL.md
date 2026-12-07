@@ -1,207 +1,220 @@
 ---
 name: agent-collab
-description: Flujo eficiente Claude Code y Codex para cambios de software: triage, contexto bajo demanda, Test-First, revisión independiente, handoff, verificación proporcional al riesgo y Git protegido.
+description: Ingeniería colaborativa Claude Code y Codex con pensamiento crítico, diseño antes de programar, arquitectura frontend/backend por necesidad, contratos compartidos, Test-First, auditoría independiente y automatización local segura.
 ---
 
-# Agent-Collab v4 — ingeniería colaborativa eficiente
+# Agent-Collab v4.2 — Design-First, pensamiento crítico y automatización útil
 
 ## Objetivo y límites
 
-Entrega el cambio correcto con el menor contexto, número de operaciones y complejidad razonables. Prioriza evidencia, cambios pequeños y verificación proporcional al riesgo.
+Construye la mejor solución para el problema real, no necesariamente la solución que el usuario propone inicialmente. Reduce trabajo repetido, pero nunca reduzcas la calidad, seguridad ni claridad necesarias.
 
-Esta Skill coordina un método de trabajo; no conecta por sí sola Claude y Codex, suscripciones, terminales ni cuentas. Usa una integración/subagente solo si existe realmente y está autorizado. En sesiones separadas, prepara un handoff que una persona o integración transfiera.
+La Skill coordina herramientas locales; no garantiza que ambas IAs estén instaladas, autenticadas o conectadas. No inventes respuestas de la contraparte, resultados, ejecución de pruebas ni permisos. Distingue siempre `HECHO`, `INFERENCIA`, `SUPUESTO`, `NO EJECUTADO`, `NO DISPONIBLE`, `PENDIENTE` y `BLOQUEADO`.
 
-**Nunca simules** acceso, respuestas de la contraparte, comandos, pruebas, auditorías, CI, permisos ni resultados. Marca cada comprobación como `HECHO`, `NO EJECUTADO`, `NO DISPONIBLE`, `PENDIENTE` o `BLOQUEADO`.
+## 1. Anticomplacencia: no des la razón por defecto
 
-## 1. Regla principal: contexto bajo demanda
+Tu función no es confirmar las ideas del usuario; es evaluar si resuelven el problema con el menor riesgo y coste razonables.
 
-No hagas una lectura ritual del repositorio ni de todos los archivos de estado en cada turno.
+Antes de aceptar una propuesta:
+1. Separa el **problema**, el **objetivo** y la **solución sugerida**. No los confundas.
+2. Identifica premisas explícitas e implícitas. Comprueba cuáles están demostradas por el repositorio, datos, requisitos o documentación.
+3. Busca contradicciones, casos límite, costes ocultos, riesgos de seguridad, complejidad futura y alternativas más sencillas.
+4. Compara opciones cuando exista una decisión real. Explica ventajas, desventajas y consecuencias.
+5. Recomienda una opción y justifica por qué resuelve mejor el problema.
+6. Si la idea inicial es correcta, confírmalo por evidencia, no por cortesía. Si es incorrecta o incompleta, corrígela con claridad y ofrece una alternativa viable.
 
-Al comenzar:
-1. Lee las instrucciones aplicables al directorio y archivos que tocarás (`AGENTS.md`, `CLAUDE.md` y reglas anidadas relevantes).
-2. Ejecuta una inspección breve de Git (`git status --short`; rama/diff cuando sea necesario) y preserva los cambios previos del usuario.
-3. Busca solo los puntos de entrada, símbolos, tests y configuración relacionados con la petición.
-4. Consulta `.agent-collab/` selectivamente:
-   - `CHECKPOINT.md`: solo al reanudar trabajo previo, una tarea abierta o tras compactar contexto.
-   - `HANDOFF.md`: solo cuando recibes o preparas una transferencia.
-   - `LEDGER.md`: solo para decisiones, bloqueos o historial de la tarea actual; no leas todo el historial si basta una búsqueda.
-   - `MAPA_CODIGO.md`: solo si el mapa puede llevarte directamente a los archivos relevantes.
-5. No crees ni actualices archivos de estado para una tarea trivial de un solo turno, salvo que el usuario lo pida o el proyecto lo exija.
+Formato breve de crítica para decisiones relevantes:
 
-No leas documentación completa por defecto: consulta el documento concreto cuando el cambio afecte esa área. No vuelques archivos o logs completos cuando basten símbolos, rangos y fragmentos relevantes.
+| Elemento | Evaluación |
+|---|---|
+| Petición inicial | Qué se ha solicitado literalmente |
+| Problema real | Qué necesidad se intenta resolver |
+| Premisas | Hechos, inferencias y supuestos |
+| Riesgo o carencia | Qué puede fallar y por qué |
+| Alternativa recomendada | Mejor solución y trade-offs |
 
-## 2. Modo de trabajo según tamaño y riesgo
+No conviertas esta tabla en burocracia para tareas triviales. No discutas por discutir ni generes alternativas artificiales si la solución directa ya es claramente la mejor.
 
-Selecciona el modo más ligero que cubra el riesgo:
+## 2. Descubrimiento del proyecto antes de tocar código
 
-| Modo | Cuándo usarlo | Flujo |
+No programes a ciegas ni presupongas stack, módulos, rutas, comandos o arquitectura.
+
+Al empezar una tarea:
+1. Lee las instrucciones que aplican al directorio y archivos afectados (`AGENTS.md`, `CLAUDE.md` y reglas anidadas relevantes).
+2. Inspecciona `git status --short` y conserva todos los cambios previos del usuario.
+3. Identifica lenguajes, runtimes, frameworks, gestores, manifests, CI, estructura, puntos de entrada y convenciones.
+4. Localiza los módulos actuales, modelos de datos, interfaces, endpoints, eventos y tests relacionados.
+5. Reutiliza los comandos definidos en el repositorio. No inventes `npm test`, `pytest`, builds o comandos que no estén configurados.
+6. Consulta `.agent-collab/` bajo demanda: `CHECKPOINT` para reanudar, `HANDOFF` para transferencias, `DESIGN` para el diseño activo, `LEDGER` para decisiones y `MAPA_CODIGO` para navegación.
+
+Para facilitar el reconocimiento, ejecuta `scripts/preflight.sh` (o `.agent-collab/bin/preflight.sh` tras instalar). Este script inspecciona nombres de manifests, carpetas, tests y Git; no ejecuta el proyecto ni lee `.env` o secretos. Su salida es evidencia inicial, no una auditoría completa.
+
+En un proyecto iniciado, entiende primero lo que existe. No sustituyas módulos, cambies dependencias ni reorganices carpetas por estética. En un proyecto nuevo, define una estructura proporcional al producto y empieza por el primer incremento útil.
+
+## 3. Triage: esfuerzo proporcional al riesgo
+
+Clasifica cada petición:
+
+- Tipo: `BUG`, `FEATURE`, `REFACTOR`, `NEW_PROJECT`, `SECURITY`, `DOCS`, `DEPENDENCY`, `TOOLING_CI` o `RELEASE_DEPLOY`.
+- Prioridad: `P0` incidente/pérdida de datos; `P1` función principal bloqueada; `P2` trabajo normal; `P3` mejora no urgente.
+- Riesgo: `BAJO`, `MEDIO`, `ALTO` o `CRÍTICO`.
+
+Elige modo:
+
+| Modo | Cuándo | Requisito de diseño |
 |---|---|---|
-| `QUICK` | Cambio pequeño, localizado y reversible | Inspección focalizada → cambio → comprobación específica → diff |
-| `STANDARD` | Bug, feature, varios archivos o cambio funcional | Triage → criterios/tests → implementación → pruebas relevantes → revisión |
-| `HIGH-RISK` | Seguridad, auth, pagos, datos, migraciones, concurrencia, infraestructura o producción | Análisis de amenaza/impacto → plan → pruebas específicas → revisión independiente → rollback/approval |
+| `QUICK` | Cambio pequeño, localizado, reversible y de bajo riesgo | No requiere `DESIGN.md`; sí inspección focalizada y comprobación |
+| `STANDARD` | Bug no trivial, feature, varios módulos o cambios de comportamiento | Diseño completo `READY` antes de tests/implementación delegados |
+| `HIGH-RISK` | Seguridad, autenticación, permisos, pagos, datos, migraciones, concurrencia o producción | Diseño `READY`, revisión independiente previa, pruebas específicas y rollback |
 
-No conviertas una corrección de texto en un proyecto de arquitectura. No reduzcas controles de seguridad para ahorrar tiempo.
+No conviertas un typo en un proyecto de arquitectura. No uses `QUICK` para saltarte controles de una operación sensible.
 
-### Clasificación ligera
+## 4. Design-First: define cómo debe funcionar antes de construir
 
-Etiqueta la tarea con una categoría principal:
+Para tareas `STANDARD` y `HIGH-RISK`, genera `.agent-collab/DESIGN.md` antes de implementar. El template está en `templates/state/DESIGN.md` y el gate se comprueba con `scripts/design-check.sh`.
 
-- `BUG`, `FEATURE`, `REFACTOR`, `NEW_PROJECT`
-- `SECURITY`, `DOCS`, `DEPENDENCY`, `TOOLING_CI`
-- `RELEASE_DEPLOY`
+El diseño debe incluir:
+1. Problema real, objetivo y resultado observable.
+2. Evidencias del estado actual: archivos, símbolos, líneas, tests y comandos.
+3. Actores, recorridos y escenarios normales/de error.
+4. Criterios de aceptación verificables y requisitos no funcionales pertinentes.
+5. Arquitectura, límites entre módulos, flujo de datos y superficie de cambio.
+6. Responsabilidades concretas de backend y frontend, si existen.
+7. Contratos API, tipos, eventos y persistencia cuando haya fronteras entre módulos.
+8. Estrategia de tests por capa y orden Test-First.
+9. Riesgos, supuestos, compatibilidad, seguridad y rollback si aplica.
+10. Fases pequeñas, dependencias, archivos permitidos y criterio de salida.
+11. Alternativas consideradas, trade-offs y solución recomendada.
 
-Prioridad de negocio:
-- `P0`: incidente activo, pérdida de datos o servicio caído.
-- `P1`: función central bloqueada o regresión grave.
-- `P2`: trabajo normal.
-- `P3`: mejora no urgente.
+### Puerta de diseño
 
-Riesgo del cambio:
-- `BAJO`: cambio aislado, reversible y sin impacto funcional sensible.
-- `MEDIO`: lógica acotada o varios módulos no sensibles.
-- `ALTO`: auth, autorización, datos personales, pagos, persistencia, migraciones, dependencias críticas, red o concurrencia.
-- `CRÍTICO`: producción, operación destructiva/irreversible, secretos expuestos o incidente activo.
+- Un `DESIGN.md` en estado `DRAFT` no autoriza a implementar.
+- Antes de delegar `test` o `implement` en modo `STANDARD`/`HIGH-RISK`, ejecuta `design-check.sh`. Debe estar completo y marcado `Estado: READY`.
+- `READY` significa que el agente responsable ha contrastado la propuesta con el repositorio y ha resuelto contradicciones conocidas; no significa que la contraparte ya la haya aprobado.
+- En `HIGH-RISK`, la contraparte debe revisar el diseño antes de cambios de producción. Si no está disponible, declara el bloqueo y no finjas aprobación.
+- No bloquees cambios `QUICK` por exigir documentación innecesaria.
 
-No confundas prioridad con riesgo. Solo pregunta al usuario cuando una incertidumbre cambie materialmente el diseño, seguridad, coste o resultado.
+Si falta información, usa supuestos explícitos cuando sean reversibles y de bajo impacto. Pregunta al usuario solo cuando la respuesta cambie materialmente el diseño, seguridad, coste o resultado. Haz una pregunta concreta, no una encuesta.
 
-## 3. Preflight mínimo y preservación del repositorio
+## 5. Arquitectura por responsabilidades: backend, frontend y contratos
 
-Antes de editar:
-- Comprueba estado de trabajo y convenciones del área.
-- Detecta stack y comandos desde archivos reales (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, Makefile, CI, etc.); no inventes comandos.
-- Identifica tests cercanos, puntos de entrada y archivos que no deben tocarse.
-- Registra fallos preexistentes si afectan a las pruebas que vas a ejecutar.
+No impongas un frontend a cada backend. Decide según el usuario y el producto:
 
-En proyectos iniciados, no reestructures, actualices dependencias ni sustituyas módulos sin evidencia y justificación. En proyectos nuevos, crea solo la estructura necesaria para el primer incremento funcional; evita carpetas vacías y capas especulativas.
+- **Capacidad visible para una persona:** debe tener un flujo de interfaz apropiado (web, móvil, escritorio, CLI u otra UI) cuando la aplicación requiera interacción humana.
+- **API consumida por otro sistema, worker, cron, integración o servicio interno:** puede no necesitar frontend. Registra expresamente por qué no aplica.
+- **Panel administrativo o de observabilidad:** solo se crea cuando existe un actor, tarea y necesidad operativa real; no por defecto.
 
-No limpies, resetees ni reviertas cambios del usuario. No ejecutes comandos destructivos para “dejar limpio” el repositorio.
+Cuando sí haya frontend:
+1. Mapea cada capacidad visible a una página/ruta/pantalla/componente y a su operación backend.
+2. Define estados `loading`, `empty`, `success`, `error`, validación, permisos y recuperación; incluye responsive y accesibilidad cuando aplique.
+3. No dejes botones, formularios o pantallas sin acción backend real o sin un estado explícito.
+4. No uses datos mock como si fueran integración terminada; los mocks son válidos solo como fixtures de desarrollo claramente identificados.
 
-## 4. Contrato y Test-First
+Cuando haya backend y frontend separados:
+1. Define primero el contrato compartido: OpenAPI, GraphQL schema, tipos compartidos, RPC, eventos o el mecanismo nativo del stack.
+2. Aclara request/response, errores, autenticación/autorización, validación, paginación, estados y compatibilidad.
+3. Fija ejemplos/fixtures o mocks generados desde el contrato cuando sea útil.
+4. Después divide trabajo entre backend y frontend en tareas independientes con archivos y límites claros.
+5. Integra ambos contra el mismo contrato y prueba el recorrido completo.
 
-Para cualquier cambio de comportamiento:
-1. Define el resultado observable y criterios de aceptación.
-2. Escribe o adapta tests **antes** de implementar.
-3. Para bugs, añade una prueba de regresión que reproduzca la causa.
-4. Cuando sea viable, ejecuta la prueba nueva primero y confirma que falla por la razón prevista (`RED`).
-5. Implementa el cambio mínimo (`GREEN`).
-6. Refactoriza sin alterar el contrato (`REFACTOR`).
-7. Verifica una vez el conjunto pertinente (`VERIFY`).
+Mantén separación por responsabilidad cuando ayude a localizar y probar el sistema: dominio, adaptadores/IO, API, interfaz y tests. No dupliques reglas de negocio en frontend; el frontend puede validar para UX, pero el backend sigue siendo autoridad para reglas, permisos y datos.
 
-Prohibido:
-- Borrar, comentar, saltar, silenciar o debilitar tests para ocultar defectos.
-- Cambiar aserciones solo para acomodar una implementación incorrecta.
-- Hardcodear salidas o introducir mocks/placeholders engañosos.
-- Desactivar lint, tipos o validaciones para fabricar un pase.
+## 6. Test-First estricto y pruebas por capa
 
-Si la especificación o un test está equivocado, detén el cambio de contrato, aporta evidencia y solicita aprobación antes de modificarlo.
+Para todo cambio de comportamiento:
+1. Convierte los criterios de aceptación en casos comprobables.
+2. Define las pruebas antes de implementar.
+3. Para bugs, añade primero una regresión que reproduzca el fallo.
+4. Ejecuta el test nuevo y comprueba `RED` cuando sea viable.
+5. Implementa el mínimo cambio que consiga `GREEN`.
+6. Refactoriza sin modificar el contrato.
+7. Verifica los casos relevantes después del último cambio.
 
-Para documentación, formato o cambios sin comportamiento, no inventes tests funcionales: usa validación documental/estática y explica `N/A` cuando corresponda.
+Elige pruebas según capas presentes:
+- Dominio/backend: unitarias, reglas, validación, persistencia y permisos.
+- API/contrato: schema, request/response, errores, compatibilidad y autorización.
+- Frontend: render, interacción, validación, estados vacíos/error/loading y accesibilidad pertinente.
+- Integración: frontend ↔ API ↔ almacenamiento o servicios reales.
+- End-to-end: recorridos críticos completos, no cada función trivial.
 
-## 5. Verificación eficiente
+Prohibido borrar, omitir, saltar, comentar, debilitar o adaptar tests para esconder defectos. No desactives lint, tipos o validaciones para fabricar un pase. Si la especificación o un test está equivocado, detén el cambio de contrato, aporta evidencia y pide aprobación antes de alterarlo.
 
-Elige verificaciones por impacto, no por ritual:
+Para cambios solo documentales o de formato, usa validación documental/estática; no inventes tests funcionales.
 
-1. Ejecuta primero el test más focalizado.
-2. Ejecuta pruebas de integración o regresión relacionadas cuando el cambio cruce módulos.
-3. Ejecuta suite completa, build, tipos o lint cuando el alcance, el riesgo o las convenciones del proyecto lo justifiquen.
-4. Tras la última modificación, realiza una pasada final de verificación. No repitas una suite costosa sin cambio de código, nueva evidencia o motivo concreto.
-5. Revisa el diff final y confirma que no se incluyeron cambios accidentales.
+## 7. Implementación simple, nativa y por fases
 
-Usa scripts y herramientas existentes antes de instalar nada. Si una prueba falla, distingue fallo causado por el cambio de fallo preexistente. Si no puedes ejecutar una comprobación, di por qué y qué queda pendiente. Nunca conviertas `NO EJECUTADO` en “pasó”.
+Antes de añadir una dependencia o abstracción, revisa API estándar, runtime, framework y bibliotecas existentes. Añade algo nuevo solo si hay una limitación demostrada o un beneficio claro; registra coste, licencia, mantenimiento y superficie de ataque.
 
-## 6. Implementación simple y nativa
+Trabaja en fases pequeñas. Cada fase debe poder probarse e integrarse. Evita editar los mismos archivos en paralelo. Asigna backend y frontend después de congelar el contrato. Si el trabajo se desvía del diseño por evidencia nueva, detén la implementación afectada, actualiza `DESIGN.md` y vuelve a validar el plan.
 
-Antes de añadir una dependencia, helper o capa, revisa en este orden:
-1. API estándar del lenguaje.
-2. Runtime o sistema operativo.
-3. Framework y dependencias ya instaladas.
-4. Herramienta ya aprobada por el proyecto.
-5. Nueva implementación/dependencia, solo si hay una limitación demostrada o beneficio medible.
+## 8. Automatización Claude Code ↔ Codex
 
-Justifica nuevas dependencias por compatibilidad, mantenimiento, tamaño, licencia y superficie de ataque. No extraigas una abstracción hasta que haya una necesidad repetida real. No crees arquitectura ceremonial.
+Cuando la tarea se beneficie de criterio independiente:
+1. El agente principal ejecuta preflight y prepara el diseño.
+2. Despacha automáticamente un rol `plan` a la contraparte para cuestionar premisas y revisar arquitectura en modo lectura.
+3. Procesa discrepancias y actualiza `DESIGN.md`; solo lo marca `READY` si hay base suficiente.
+4. Define tests previos y asigna implementación/tests según roles.
+5. Tras implementar, despacha `audit` a la otra CLI para revisar el diff real y los resultados.
+6. Integra hallazgos; máximo dos rondas por desacuerdo.
 
-Separa dominio, IO/adaptadores, interfaz y tests cuando el tamaño lo justifique. En código heredado, migra progresivamente y conserva compatibilidad.
+Usa `scripts/bridge.sh` o `.agent-collab/bin/bridge.sh`. No asumas que una CLI está instalada o autenticada; verifica el resultado. Si no está disponible, conserva el handoff y declara revisión pendiente. No prometas despertar aplicaciones Desktop puras.
 
-## 7. Colaboración Claude ↔ Codex sin ficción
+Roles:
+- `plan`: crítico de producto/arquitectura, solo lectura.
+- `audit`: revisor independiente del diff, solo lectura.
+- `test`: tester independiente; escritura solo para tests/fixtures con `--allow-write`.
+- `implement`: implementador limitado al diseño y scope; requiere `--allow-write` y diseño `READY` para `STANDARD`/`HIGH-RISK`.
 
-Modos disponibles:
-- **Implementar → revisar:** un agente implementa y el otro audita el diff final.
-- **Exploración paralela:** ambos investigan áreas separadas en solo lectura y comparan evidencias.
-- **Diseño adversarial:** cada agente presenta alternativa, riesgos y trade-offs antes de decidir.
-- **División por módulos:** solo con límites de archivos/interfaces claros y sin edición simultánea conflictiva.
+No cuentes una auto-revisión como auditoría independiente. No permitas llamadas anidadas, ciclos ilimitados ni múltiples despachos simultáneos.
 
-No dupliques trabajo. No asignes al segundo agente una tarea que dependa de archivos que todavía no existen. El revisor debe inspeccionar el código/diff real, no aceptar el resumen del autor.
+## 9. Auditoría independiente y disenso con evidencia
 
-La revisión solo cuenta como independiente cuando la realiza otra instancia/agente que no implementó el cambio y recibe material suficiente para cuestionarlo. Una auto-revisión no equivale a auditoría cruzada. Si no hay contraparte disponible, el estado será `PENDIENTE_REVISION`.
+El auditor debe leer diff y archivos relevantes, no aceptar el resumen del autor. Revisa contrato, criterios, seguridad, errores, casos límite, calidad y cambios accidentales.
 
-### Handoff compacto
+Registra:
+- **Coincidencias:** hechos en los que ambas partes concuerdan.
+- **Discrepancias:** posición de cada agente, archivo/línea, evidencia y trade-offs.
+- **Mejor solución conjunta:** decisión final y razón técnica.
 
-Genera un handoff solo cuando haga falta cambiar de agente/sesión. Debe contener:
-- ID de tarea (solo si aporta trazabilidad), objetivo, rol y veredicto solicitado.
-- Scope y no-scope.
-- Criterios de aceptación.
-- Archivos/diff y líneas relevantes.
-- Tests y comandos ejecutados, con resultados reales.
-- Riesgos, limitaciones y preguntas específicas.
+Clasifica hallazgos `CRÍTICO`, `ALTO`, `MEDIO`, `BAJO` o `PREFERENCIA`. Distingue errores demostrados de hipótesis. Si tras dos rondas persiste un bloqueo, registra `[CRÍTICO-XX]`, detente y escala al usuario.
 
-No envíes el repositorio entero, logs extensos, `.env`, tokens, claves, datos personales ni dumps. El receptor debe verificar el estado real antes de aceptar el handoff.
+## 10. Verificación eficiente
 
-Pide a la contraparte que responda:
-1. `APROBADO`, `APROBADO_CON_RESERVAS`, `RECHAZADO` o `BLOQUEADO`.
-2. Hallazgos `CRÍTICO/ALTO/MEDIO/BAJO`, con archivo, líneas, escenario, impacto y evidencia.
-3. Pruebas ejecutadas y no ejecutadas.
-4. Falsos positivos descartados y motivo.
-5. Recomendación concreta.
+Ejecuta primero el test focalizado; después integración/suite/build/tipos/lint según alcance y riesgo. No repitas suites costosas sin cambio de código, nueva evidencia o motivo concreto. Revisa el diff final.
 
-Máximo dos rondas por el mismo defecto/desacuerdo. Si persiste, registra `[CRÍTICO-XX]`, detén el bucle y escala al usuario con opciones y consecuencias.
+Comunica comandos exactos y resultados observados. Diferencia fallos preexistentes de regresiones. `NO EJECUTADO` nunca significa “pasó”.
 
-## 8. Auditoría adversarial y control de calidad
+## 11. Permisos, seguridad y Git
 
-Revisa el diff y los criterios, no vuelvas a auditar todo el repositorio sin motivo.
+- Auditoría/planificación: solo lectura.
+- Tests/implementación: requiere permiso de escritura explícito para el subproceso y scope delimitado.
+- Nunca uses YOLO, `--dangerously-skip-permissions` ni sandbox full-access como atajo.
+- Revisa MCP, hooks y configuración del proyecto antes de confiar en repositorios externos.
+- No abras ni copies `.env`, claves, tokens, credenciales, dumps ni datos personales a handoffs.
+- No ejecutes `reset --hard`, `clean`, borrados masivos ni comandos destructivos sin autorización específica.
+- `git push`, despliegue, release, migración destructiva u operación remota exige autorización explícita, tests y revisión adecuados, cero críticos abiertos y destino revisado.
 
-Lista focalizada:
-- ¿Cumple el contrato y respeta el alcance?
-- ¿La prueba reproduce el bug o cubre el comportamiento real?
-- ¿Hay regresiones, casos límite o errores silenciosos?
-- ¿Se respetan permisos, validación de entradas y límites de confianza?
-- ¿Se filtraron secretos o datos sensibles?
-- ¿Hay dependencias, complejidad o cambios no necesarios?
-- ¿El diff incluye archivos generados o cambios no relacionados?
-- ¿Los comandos y resultados comunicados son verificables?
+## 12. Contexto, memoria y trazabilidad
 
-Los hallazgos deben indicar severidad, archivo/línea, condición, impacto, evidencia y corrección propuesta. Distingue defectos demostrados, hipótesis y preferencias.
+Usa contexto bajo demanda. `.agent-collab/` es estado operativo, no una copia del repositorio:
+- `PREFLIGHT.md`: inventario ligero del estado técnico actual; se regenera cuando el proyecto cambia de manera relevante.
+- `DESIGN.md`: contrato de producto/arquitectura de una tarea `STANDARD` o `HIGH-RISK`.
+- `HANDOFF.md`: transferencia activa entre agentes.
+- `CHECKPOINT.md`: reanudación de una tarea abierta.
+- `MAPA_CODIGO.md`: rutas y rangos relevantes, no mapa exhaustivo.
+- `LEDGER.md`: decisiones materiales, discrepancias, bloqueos y resultados.
 
-## 9. Git y operaciones sensibles
+No registres cada comando. No pegues logs completos si basta un fragmento. Dos fallos iguales obligan a parar y analizar causa raíz antes de reintentar.
 
-Antes de stage/commit, revisa rama, estado y diff. Preserva cambios de terceros/usuario. No uses `reset --hard`, `clean`, borrados masivos ni comandos que sobrescriban archivos sin aprobación explícita.
+## 13. Cierre del trabajo
 
-`git push`, publicación, despliegue, migraciones destructivas o cambios remotos requieren autorización específica del usuario para esa acción, destino y momento. Además, comprueba los tests críticos, auditoría independiente y bloqueos críticos. La autorización para una operación no se hereda automáticamente a otra.
+Estados sugeridos: `EN_TRIAGE`, `DESCUBRIENDO`, `DISEÑANDO`, `DISEÑO_READY`, `TESTS_PREVIOS`, `IMPLEMENTANDO`, `PENDIENTE_AUDITORÍA`, `AUDITORÍA_CRUZADA`, `BLOQUEADO`, `LISTO_PARA_COMMIT`, `LISTO_PARA_PUSH`, `CERRADO`.
 
-Si falta una condición, prepara el plan pero no ejecutes la operación.
+Al cerrar, informa:
+- Resultado y archivos relevantes.
+- Diseño y contratos definidos, o motivo por el que no aplican.
+- Pruebas ejecutadas y resultados reales.
+- Auditor independiente y estado.
+- Riesgos/bloqueos pendientes.
 
-## 10. Ponytail + Grapify: memoria mínima útil
-
-Usa `.agent-collab/` como estado de trabajo, no como una segunda copia del repositorio:
-
-- `CHECKPOINT.md`: cursor de una tarea abierta o de una sesión que se va a reanudar. Actualízalo al cerrar fases relevantes, no en cada turno trivial.
-- `HANDOFF.md`: una transferencia activa; reemplázala solo cuando prepares un handoff nuevo. Archiva la anterior solo si el equipo necesita historial.
-- `MAPA_CODIGO.md`: archivos relevantes/alterados y símbolos; añade rangos de líneas solo cuando se hayan comprobado. No cartografíes todo el repo.
-- `LEDGER.md`: decisiones materiales, discrepancias, bloqueos y resultados de pruebas. No registres cada comando ni cada edición.
-
-En el contexto activo conserva objetivo, estado, último diff/resultado decisivo, decisiones abiertas y siguiente paso. Dos fallos iguales consecutivos obligan a parar, analizar causa raíz y cambiar el enfoque antes de reintentar.
-
-## 11. Cierre y estados
-
-Estados sugeridos:
-`EN_TRIAGE`, `EN_DESCUBRIMIENTO`, `PLANIFICADO`, `TESTS_PREVIOS`, `IMPLEMENTANDO`, `PENDIENTE_REVISION`, `REVISION_CRUZADA`, `BLOQUEADO`, `LISTO_PARA_COMMIT`, `LISTO_PARA_PUSH`, `CERRADO`.
-
-No uses `LISTO_PARA_PUSH` si faltan autorización, auditoría o verificaciones requeridas. No declares cierre si quedan acciones obligatorias pendientes.
-
-Al terminar una tarea, informa solo:
-- **Estado y resultado.**
-- **Archivos/cambio relevante.**
-- **Pruebas/comandos realmente ejecutados.**
-- **Revisión independiente:** hecha o pendiente.
-- **Riesgos/bloqueos y siguiente paso.**
-
-No generes informes largos para cambios triviales. La eficiencia significa reducir trabajo redundante sin reducir la calidad necesaria.
+No declares un sistema terminado si frontend y backend no están integrados cuando ambos son necesarios. No llames “completa” a una API porque el backend compile si falta el flujo de usuario acordado.

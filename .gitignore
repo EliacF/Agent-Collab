@@ -7,3 +7,10 @@
 .agent-collab/backups/
 .agent-collab/incoming/
 .agent-collab/bin/
+
+# Local transient bridge state
+.agent-collab/.bridge.lock/
+.agent-collab/.bridge-prompt.*
+.agent-collab/.bridge-handoff.*
+.agent-collab/PREFLIGHT.md
+.agent-collab/.bridge-design.*
