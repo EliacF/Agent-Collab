@@ -438,7 +438,7 @@ dispatch_once() {
     if (( ALLOW_WRITE )); then
       env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --disallowedTools "Agent" --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
     else
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --disallowedTools "Agent" --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --disallowedTools "Agent" --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
     fi
   fi
   rm -f "$PROMPT_FILE"
