@@ -123,7 +123,7 @@ Modos disponibles:
 | Modo | Política |
 |---|---|
 | `ECO` | Predeterminado; modelos y esfuerzos fijados, una ronda y contexto pequeño |
-| `BALANCED` | Codex Luna/Terra/Sol low/medium y Claude Haiku/Sonnet low/medium; hasta dos rondas si se piden |
+| `BALANCED` | Codex Luna, GPT-6.1 Sol/Terra o GPT-6.2 Sol low/medium; Claude Haiku/Sonnet low/medium; hasta dos rondas si se piden |
 | `UNLOCKED` | Desbloqueo manual para otros modelos y niveles de esfuerzo |
 
 Ejemplo para permitir Sonnet y dos rondas: cambia `TOKEN_MODE=BALANCED`, `CLAUDE_MODEL=sonnet` y `MAX_ROUNDS=2` en `.agent-collab/token-saver.conf`, manteniendo `CLAUDE_EFFORT=low`. Para un despacho puntual, añade `--token-mode BALANCED --max-rounds 2`. Para desactivar expresamente la lista de modelos permitidos, utiliza `--token-mode UNLOCKED`.

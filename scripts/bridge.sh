@@ -201,7 +201,7 @@ case "$TOKEN_MODE" in
     (( ! WATCH )) || fail 1 "WATCH está desactivado en ECO para evitar llamadas repetidas"
     ;;
   BALANCED)
-    [[ "$CODEX_MODEL" == "gpt-6-luna" || "$CODEX_MODEL" == "gpt-6.1-terra" || "$CODEX_MODEL" == "gpt-6.2-sol" ]] || fail 1 "BALANCED permite Codex Luna/Terra/Sol; usa UNLOCKED para otro modelo"
+    [[ "$CODEX_MODEL" == "gpt-6-luna" || "$CODEX_MODEL" == "gpt-6.1-terra" || "$CODEX_MODEL" == "gpt-6.1-sol" || "$CODEX_MODEL" == "gpt-6.2-sol" ]] || fail 1 "BALANCED permite Codex Luna/Terra/Sol; usa UNLOCKED para otro modelo"
     [[ "$CODEX_EFFORT" == "low" || "$CODEX_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Codex a reasoning low/medium"
     [[ "$CLAUDE_MODEL" == "haiku" || "$CLAUDE_MODEL" == "sonnet" ]] || fail 1 "BALANCED permite Claude Haiku/Sonnet; usa UNLOCKED para otro modelo"
     [[ "$CLAUDE_EFFORT" == "low" || "$CLAUDE_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Claude a effort low/medium"
@@ -415,7 +415,7 @@ dispatch_once() {
   if [[ "$TARGET" == "codex" ]]; then
     codex_model_args=(--model "$CODEX_MODEL" --config "model_reasoning_effort=$CODEX_EFFORT")
     if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
-      codex_model_args+=(--config "agents.enabled=false" --config "features.multi_agent=false")
+      codex_model_args+=(--config "agents.enabled=false")
     fi
     if (( ALLOW_WRITE )); then
       env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
@@ -436,9 +436,9 @@ dispatch_once() {
       claude_write_turns=6
     fi
     if (( ALLOW_WRITE )); then
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --disallowedTools "Agent" --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
     else
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --disallowedTools "Agent" --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
     fi
   fi
   rm -f "$PROMPT_FILE"

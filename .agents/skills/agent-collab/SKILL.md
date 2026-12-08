@@ -172,7 +172,7 @@ No cuentes una auto-revisión como auditoría independiente. No permitas llamada
 El bridge usa `ECO` por defecto. Este modo fija Codex en `gpt-6-luna` con reasoning `low` y Claude Code en `haiku` con effort `low`; rechaza otros modelos/efforts, limita el handoff a 12 KB, el diseño a 16 KB y el bridge a una única ronda. También desactiva los agentes secundarios de Codex y limita Claude a 3 turnos de solo lectura o 4 de escritura. `--watch` queda bloqueado en ECO.
 
 - Configuración instalada: `.agent-collab/token-saver.conf`. Es un archivo `KEY=VALUE`; nunca debe cargarse con `source` ni evaluarse como código.
-- `BALANCED` permite Codex Luna/Terra/Sol con reasoning `low/medium` y Claude Haiku/Sonnet con effort `low/medium`. Admite hasta dos rondas si se solicita explícitamente con `--max-rounds 2`.
+- `BALANCED` permite Codex Luna, GPT-6.1 Sol, GPT-6.1 Terra o GPT-6.2 Sol con reasoning `low/medium` y Claude Haiku/Sonnet con effort `low/medium`. Admite hasta dos rondas si se solicita explícitamente con `--max-rounds 2`.
 - `UNLOCKED` solo se activa por elección explícita (`--token-mode UNLOCKED` o editando el archivo de configuración); permite elegir otros modelos y efforts, pero no aumenta automáticamente el número de rondas.
 - Para cambiar de modo: `bash .agent-collab/bin/bridge.sh --to codex --role audit --token-mode BALANCED`.
 - No delegues la misma inspección dos veces. Pasa rutas, criterios y hallazgos concretos; no vuelques logs, diffs o historiales completos. Reutiliza el resumen del agente anterior y solicita únicamente el delta.
