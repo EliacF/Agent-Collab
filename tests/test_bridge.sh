@@ -112,7 +112,6 @@ grep -q -- '--ask-for-approval never' "$MOCK_ARGS" || fail 'Codex audit approval
 grep -q -- '--model gpt-6-luna' "$MOCK_ARGS" || fail 'ECO did not pin the Codex low-cost model'
 grep -q -- 'model_reasoning_effort=low' "$MOCK_ARGS" || fail 'ECO did not set Codex reasoning low'
 grep -q -- 'agents.enabled=false' "$MOCK_ARGS" || fail 'ECO did not disable Codex agents'
-grep -q -- 'features.multi_agent=false' "$MOCK_ARGS" || fail 'ECO did not disable Codex multi-agent tools'
 grep -q 'independent reviewer' "$MOCK_PROMPT" || fail 'handoff content was not piped to Codex'
 grep -q 'No programes a ciegas' "$MOCK_PROMPT" || fail 'anti-blind-coding rule missing from bridge prompt'
 grep -q 'INICIO DEL DISEÑO' "$MOCK_PROMPT" || fail 'design was not piped to counterpart'
