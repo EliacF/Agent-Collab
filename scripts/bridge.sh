@@ -127,13 +127,7 @@ done
 case "$MODE" in QUICK|STANDARD|HIGH-RISK) ;; *) fail 1 "modo no válido: $MODE" ;; esac
 case "$ROLE" in audit|plan|test|implement) ;; *) fail 1 "rol no válido: $ROLE" ;; esac
 
-is_uint "$ROUND" && is_uint "$MAX_ROUNDS" || fail 1 "round y max-rounds deben ser enteros positivos"
-(( ROUND >= 1 && ROUND <= 2 )) || fail 1 "--round solo admite 1 o 2"
-(( MAX_ROUNDS >= 1 && MAX_ROUNDS <= 2 )) || fail 1 "--max-rounds solo admite 1 o 2"
-(( ROUND <= MAX_ROUNDS )) || {
-  printf '[BLOQUEO CRÍTICO] Se alcanzó el límite de %s rondas; registra el bloqueo en LEDGER.md y escala al usuario.\n' "$MAX_ROUNDS" >&2
-  exit 2
-}
+is_uint "$ROUND" || fail 1 "--round debe ser un entero positivo"
 is_uint "$WATCH_INTERVAL" && (( WATCH_INTERVAL >= 1 && WATCH_INTERVAL <= 30 )) || fail 1 "watch-interval debe estar entre 1 y 30 segundos"
 is_uint "$WATCH_TIMEOUT" || fail 1 "watch-timeout debe ser un entero no negativo"
 
@@ -356,7 +350,7 @@ build_prompt() {
   chmod 600 "$PROMPT_FILE"
   {
     cat <<HEADER
-Eres la contraparte local de Agent-Collab v4.2.
+Eres la contraparte local de Agent-Collab v4.3.
 Consulta la Skill correspondiente antes de actuar: .agents/skills/agent-collab/SKILL.md si eres Codex; .claude/skills/agent-collab/SKILL.md si eres Claude Code. Respeta las restricciones de este despacho, que prevalecen para este subturno.
 Despacho: agente=$TARGET | rol=$ROLE | modo=$MODE | token_mode=$TOKEN_MODE | ronda=$ROUND/$MAX_ROUNDS.
 
@@ -421,7 +415,7 @@ dispatch_once() {
   if [[ "$TARGET" == "codex" ]]; then
     codex_model_args=(--model "$CODEX_MODEL" --config "model_reasoning_effort=$CODEX_EFFORT")
     if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
-      codex_model_args+=(--config "agents.enabled=false")
+      codex_model_args+=(--config "agents.enabled=false" --config "features.multi_agent=false")
     fi
     if (( ALLOW_WRITE )); then
       env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
@@ -442,7 +436,7 @@ dispatch_once() {
       claude_write_turns=6
     fi
     if (( ALLOW_WRITE )); then
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
     else
       env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
     fi
