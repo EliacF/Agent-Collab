@@ -49,7 +49,7 @@ if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
   exit 0
 fi
 printf '%s\n' "$*" >> "$MOCK_ARGS"
-printf '%s|%s|%s|%s|%s\n' "${AGENT_COLLAB_BRIDGE_CHILD:-missing}" "${ANTHROPIC_API_KEY:-unset}" "${ANTHROPIC_AUTH_TOKEN:-unset}" "${CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS:-unset}" "${CLAUDE_CODE_DISABLE_BACKGROUND_TASKS:-unset}" > "$MOCK_CHILD_MARKER"
+printf '%s|%s|%s|%s\n' "${AGENT_COLLAB_BRIDGE_CHILD:-missing}" "${ANTHROPIC_API_KEY:-unset}" "${ANTHROPIC_AUTH_TOKEN:-unset}" "${CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS:-unset}" > "$MOCK_CHILD_MARKER"
 cat > "$MOCK_PROMPT"
 printf 'mock Claude review completed\n'
 MOCK
@@ -117,7 +117,7 @@ grep -q 'No programes a ciegas' "$MOCK_PROMPT" || fail 'anti-blind-coding rule m
 grep -q 'INICIO DEL DISEÑO' "$MOCK_PROMPT" || fail 'design was not piped to counterpart'
 grep -q 'AGENT_COLLAB_BRIDGE_CHILD' "$ROOT/scripts/bridge.sh" || fail 'recursive-dispatch guard missing'
 [[ "$(cat "$MOCK_CHILD_MARKER")" == '1|unset|unset' ]] || fail 'Codex recursion/API-key environment guard failed'
-pass 'Codex read-only dispatch, ECO model pinning, low reasoning and no Codex subagents'
+pass 'Codex read-only dispatch, ECO model pinning, low reasoning and subagent lock'
 
 # ECO must reject repeated dispatch and any high-cost/unapproved model override.
 expect_code 1 env PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --token-mode ECO --watch
@@ -155,13 +155,14 @@ grep -q -- '--model haiku' "$MOCK_ARGS" || fail 'ECO did not pin Claude Haiku'
 grep -q -- '--effort low' "$MOCK_ARGS" || fail 'ECO did not set Claude effort low'
 grep -q -- '--fallback-model haiku' "$MOCK_ARGS" || fail 'ECO did not constrain Claude fallback'
 grep -q -- '--max-turns 3' "$MOCK_ARGS" || fail 'ECO did not cap Claude read turns'
+grep -q -- '--disallowedTools Agent' "$MOCK_ARGS" || fail 'Claude Agent tool is not disabled'
 grep -q -- '--permission-mode plan' "$MOCK_ARGS" || fail 'Claude audit is not in plan mode'
-[[ "$(cat "$MOCK_CHILD_MARKER")" == '1|unset|unset|1|1' ]] || fail 'Claude subagents/background tasks were not disabled'
+[[ "$(cat "$MOCK_CHILD_MARKER")" == '1|unset|unset|1' ]] || fail 'Claude built-in agents were not disabled'
 grep -q -- '--permission-prompts none' "$MOCK_ARGS" || fail 'Claude audit prompts are not disabled'
 grep -q -- 'Bash,Read,Grep,Glob' "$MOCK_ARGS" || fail 'Claude audit tools are not restricted'
 grep -q -- '--setting-sources user' "$MOCK_ARGS" || fail 'Claude project settings are not isolated'
 grep -q -- '--strict-mcp-config' "$MOCK_ARGS" || fail 'Claude project MCP config is not disabled'
-[[ "$(cat "$MOCK_CHILD_MARKER")" == '1|unset|unset' ]] || fail 'Claude API-key environment variables were forwarded'
+[[ "$(cat "$MOCK_CHILD_MARKER")" == '1|unset|unset|1' ]] || fail 'Claude API-key environment variables were forwarded or built-in agents enabled'
 pass 'Claude read-only dispatch'
 
 # Claude write mode must also be explicitly requested and cannot bypass permission prompts.
@@ -171,6 +172,7 @@ grep -q -- '--model haiku' "$MOCK_ARGS" || fail 'Claude write dispatch lost ECO 
 grep -q -- '--effort low' "$MOCK_ARGS" || fail 'Claude write dispatch lost ECO effort cap'
 grep -q -- '--fallback-model haiku' "$MOCK_ARGS" || fail 'Claude write dispatch lost fallback cap'
 grep -q -- '--max-turns 4' "$MOCK_ARGS" || fail 'ECO did not cap Claude write turns'
+grep -q -- '--disallowedTools Agent' "$MOCK_ARGS" || fail 'Claude write Agent tool is not disabled'
 grep -q -- '--permission-mode acceptEdits' "$MOCK_ARGS" || fail 'Claude edit permission mode missing'
 grep -q -- '--permission-prompts none' "$MOCK_ARGS" || fail 'Claude prompt-denial policy missing'
 grep -q -- '--strict-mcp-config' "$MOCK_ARGS" || fail 'Claude MCP config isolation missing'
