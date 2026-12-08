@@ -8,18 +8,25 @@ TARGET=""
 MODE="STANDARD"
 ROLE="audit"
 ROUND=1
-MAX_ROUNDS=2
+MAX_ROUNDS=1
+MAX_ROUNDS_OVERRIDE=""
+TOKEN_MODE="ECO"
+TOKEN_MODE_OVERRIDE=""
+CODEX_MODEL="gpt-5.4-mini"
+CODEX_EFFORT="low"
+CLAUDE_MODEL="haiku"
+CLAUDE_EFFORT="low"
 ALLOW_WRITE=0
 WATCH=0
 WATCH_INTERVAL=2
 WATCH_TIMEOUT=0
 PROJECT_DIR=""
-MAX_HANDOFF_BYTES=32768
-MAX_DESIGN_BYTES=49152
+MAX_HANDOFF_BYTES=12000
+MAX_DESIGN_BYTES=16000
 
 usage() {
   cat <<'USAGE'
-Agent-Collab bridge v4.2
+Agent-Collab bridge v4.3
 
 Usage:
   bash scripts/bridge.sh --to codex|claude [options]
@@ -30,10 +37,10 @@ Options:
   --mode MODE          QUICK, STANDARD or HIGH-RISK (default: STANDARD).
   --role ROLE          audit, plan, test or implement (default: audit).
   --round N            Current round: 1 or 2 (default: 1).
-  --max-rounds N       Maximum rounds for this task: 1 or 2 (default: 2).
+  --max-rounds N       Maximum rounds for this task: 1 or 2 (ECO fixes this at 1).
+  --token-mode MODE    ECO (default), BALANCED or UNLOCKED (manual opt-out).
   --allow-write        Permit workspace writes for test/implement roles only.
-  --watch              Dispatch once, then wait for HANDOFF.md changes and dispatch
-                       again, bounded by --max-rounds.
+  --watch              Wait for HANDOFF.md changes (disabled in ECO mode).
   --watch-interval N   Polling interval in seconds (1-30; default: 2).
   --watch-timeout N    Watch limit in seconds (0 = wait until changed or Ctrl+C).
   -h, --help           Show this help.
@@ -95,7 +102,10 @@ while (($#)); do
       ROUND="$2"; shift 2 ;;
     --max-rounds)
       (($# >= 2)) || fail 1 "--max-rounds requiere un número"
-      MAX_ROUNDS="$2"; shift 2 ;;
+      MAX_ROUNDS_OVERRIDE="$2"; shift 2 ;;
+    --token-mode)
+      (($# >= 2)) || fail 1 "--token-mode requiere ECO, BALANCED o UNLOCKED"
+      TOKEN_MODE_OVERRIDE="$2"; shift 2 ;;
     --allow-write)
       ALLOW_WRITE=1; shift ;;
     --watch)
@@ -145,6 +155,63 @@ HANDOFF_FILE="$COLLAB_DIR/HANDOFF.md"
 DESIGN_FILE="$COLLAB_DIR/DESIGN.md"
 
 [[ -d "$COLLAB_DIR" && ! -L "$COLLAB_DIR" ]] || fail 1 "no existe .agent-collab o es un enlace simbólico"
+
+# Read a deliberately simple KEY=VALUE file; never source/evaluate project configuration.
+TOKEN_CONFIG_FILE="$COLLAB_DIR/token-saver.conf"
+if [[ -L "$TOKEN_CONFIG_FILE" ]]; then
+  fail 6 "token-saver.conf no puede ser un enlace simbólico"
+elif [[ -e "$TOKEN_CONFIG_FILE" && ! -f "$TOKEN_CONFIG_FILE" ]]; then
+  fail 6 "token-saver.conf debe ser un archivo regular"
+elif [[ -f "$TOKEN_CONFIG_FILE" ]]; then
+  while IFS= read -r config_line || [[ -n "$config_line" ]]; do
+    case "$config_line" in ""|\#*) continue ;; esac
+    [[ "$config_line" == *=* ]] || fail 1 "línea no válida en token-saver.conf"
+    config_key="$(printf '%s' "$config_line" | cut -d= -f1)"
+    config_value="$(printf '%s' "$config_line" | cut -d= -f2-)"
+    case "$config_key" in
+      TOKEN_MODE) TOKEN_MODE="$config_value" ;;
+      CODEX_MODEL) CODEX_MODEL="$config_value" ;;
+      CODEX_EFFORT) CODEX_EFFORT="$config_value" ;;
+      CLAUDE_MODEL) CLAUDE_MODEL="$config_value" ;;
+      CLAUDE_EFFORT) CLAUDE_EFFORT="$config_value" ;;
+      MAX_ROUNDS) MAX_ROUNDS="$config_value" ;;
+      MAX_HANDOFF_BYTES) MAX_HANDOFF_BYTES="$config_value" ;;
+      MAX_DESIGN_BYTES) MAX_DESIGN_BYTES="$config_value" ;;
+      *) fail 1 "clave desconocida en token-saver.conf: $config_key" ;;
+    esac
+  done < "$TOKEN_CONFIG_FILE"
+fi
+
+[[ -z "$TOKEN_MODE_OVERRIDE" ]] || TOKEN_MODE="$TOKEN_MODE_OVERRIDE"
+[[ -z "$MAX_ROUNDS_OVERRIDE" ]] || MAX_ROUNDS="$MAX_ROUNDS_OVERRIDE"
+
+case "$TOKEN_MODE" in ECO|BALANCED|UNLOCKED) ;; *) fail 1 "token-mode no válido: $TOKEN_MODE" ;; esac
+[[ "$CODEX_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || fail 1 "CODEX_MODEL no es un identificador válido"
+[[ "$CLAUDE_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || fail 1 "CLAUDE_MODEL no es un identificador válido"
+case "$CODEX_EFFORT" in low|medium|high|xhigh) ;; *) fail 1 "CODEX_EFFORT no es válido" ;; esac
+case "$CLAUDE_EFFORT" in low|medium|high|xhigh|max) ;; *) fail 1 "CLAUDE_EFFORT no es válido" ;; esac
+is_uint "$MAX_HANDOFF_BYTES" && (( MAX_HANDOFF_BYTES >= 1 && MAX_HANDOFF_BYTES <= 32768 )) || fail 1 "MAX_HANDOFF_BYTES debe estar entre 1 y 32768"
+is_uint "$MAX_DESIGN_BYTES" && (( MAX_DESIGN_BYTES >= 1 && MAX_DESIGN_BYTES <= 49152 )) || fail 1 "MAX_DESIGN_BYTES debe estar entre 1 y 49152"
+
+case "$TOKEN_MODE" in
+  ECO)
+    [[ "$CODEX_MODEL" == "gpt-5.4-mini" && "$CODEX_EFFORT" == "low" ]] || fail 1 "ECO bloquea Codex fuera de gpt-5.4-mini con reasoning low"
+    [[ "$CLAUDE_MODEL" == "haiku" && "$CLAUDE_EFFORT" == "low" ]] || fail 1 "ECO bloquea Claude fuera de Haiku con effort low"
+    (( MAX_ROUNDS == 1 )) || fail 1 "ECO limita el bridge a una ronda; usa BALANCED para permitir dos"
+    (( MAX_HANDOFF_BYTES <= 12000 && MAX_DESIGN_BYTES <= 16000 )) || fail 1 "ECO limita HANDOFF a 12000 y DESIGN a 16000 bytes"
+    (( ! WATCH )) || fail 1 "WATCH está desactivado en ECO para evitar llamadas repetidas"
+    ;;
+  BALANCED)
+    [[ "$CODEX_MODEL" == "gpt-5.4-mini" ]] || fail 1 "BALANCED permite Codex gpt-5.4-mini; usa UNLOCKED para otro modelo"
+    [[ "$CODEX_EFFORT" == "low" || "$CODEX_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Codex a reasoning low/medium"
+    [[ "$CLAUDE_MODEL" == "haiku" || "$CLAUDE_MODEL" == "sonnet" ]] || fail 1 "BALANCED permite Claude Haiku/Sonnet; usa UNLOCKED para otro modelo"
+    [[ "$CLAUDE_EFFORT" == "low" || "$CLAUDE_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Claude a effort low/medium"
+    ;;
+  UNLOCKED)
+    : # Explicit manual opt-out; model IDs and effort still undergo syntax validation.
+    ;;
+esac
+
 [[ -f "$HANDOFF_FILE" && ! -L "$HANDOFF_FILE" ]] || fail 1 "no existe un HANDOFF.md regular y seguro en $COLLAB_DIR"
 
 handoff_bytes="$(wc -c < "$HANDOFF_FILE" | tr -d '[:space:]')"
@@ -239,7 +306,7 @@ file_fingerprint() {
 }
 
 build_prompt() {
-  local git_status git_stat role_rules snapshot_bytes design_bytes
+  local git_status git_stat role_rules token_rules snapshot_bytes design_bytes
   [[ -f "$HANDOFF_FILE" && ! -L "$HANDOFF_FILE" ]] || fail 6 "HANDOFF.md dejó de ser un archivo regular"
   SNAPSHOT_FILE="$(mktemp "$COLLAB_DIR/.bridge-handoff.XXXXXX")"
   chmod 600 "$SNAPSHOT_FILE"
@@ -247,8 +314,17 @@ build_prompt() {
   snapshot_bytes="$(wc -c < "$SNAPSHOT_FILE" | tr -d '[:space:]')"
   is_uint "$snapshot_bytes" || fail 6 "no se pudo medir la copia de HANDOFF.md"
   (( snapshot_bytes > 0 && snapshot_bytes <= MAX_HANDOFF_BYTES )) || fail 6 "la copia de HANDOFF.md está vacía o supera el límite de ${MAX_HANDOFF_BYTES} bytes"
-  git_status="$(git -C "$PROJECT_DIR" status --short --untracked-files=no 2>/dev/null || printf 'Sin repositorio Git o sin acceso a Git')"
-  git_stat="$(git -C "$PROJECT_DIR" diff --stat 2>/dev/null || printf 'Sin diff Git disponible')"
+  git_status="$(git -C "$PROJECT_DIR" status --short --untracked-files=no 2>/dev/null | sed -n '1,20p' || printf 'Sin repositorio Git o sin acceso a Git')"
+  git_stat="$(git -C "$PROJECT_DIR" diff --stat 2>/dev/null | sed -n '1,15p' || printf 'Sin diff Git disponible')"
+
+  case "$TOKEN_MODE" in
+    ECO)
+      token_rules='Una sola revisión cruzada, contexto mínimo, sin subagentes, sin búsquedas amplias y sin repetir análisis. Responde en un informe conciso de hasta 200 palabras; cita solo archivos/líneas relevantes.' ;;
+    BALANCED)
+      token_rules='Mantén el contexto selectivo, evita subagentes y repeticiones. Informa solo hallazgos y acciones relevantes.' ;;
+    UNLOCKED)
+      token_rules='El usuario ha desactivado manualmente el bloqueo económico; aun así evita trabajo duplicado y contexto irrelevante.' ;;
+  esac
 
   case "$ROLE" in
     audit)
@@ -277,7 +353,13 @@ build_prompt() {
     cat <<HEADER
 Eres la contraparte local de Agent-Collab v4.2.
 Consulta la Skill correspondiente antes de actuar: .agents/skills/agent-collab/SKILL.md si eres Codex; .claude/skills/agent-collab/SKILL.md si eres Claude Code. Respeta las restricciones de este despacho, que prevalecen para este subturno.
-Despacho: agente=$TARGET | rol=$ROLE | modo=$MODE | ronda=$ROUND/$MAX_ROUNDS.
+Despacho: agente=$TARGET | rol=$ROLE | modo=$MODE | token_mode=$TOKEN_MODE | ronda=$ROUND/$MAX_ROUNDS.
+
+POLÍTICA DE TOKENS:
+- $token_rules
+- Usa HANDOFF y DESIGN como contexto principal; abre únicamente archivos concretos necesarios para este rol.
+- No vuelques historiales, repositorios completos, logs completos ni diffs completos en la respuesta.
+- Si falta contexto esencial, identifica el archivo o dato puntual; no amplíes la búsqueda indiscriminadamente.
 
 REGLAS DE CONTROL:
 - $role_rules
@@ -321,20 +403,39 @@ DESIGN_HEADER
 }
 
 dispatch_once() {
+  local model_label claude_read_turns claude_write_turns
+  local -a codex_model_args claude_model_args
   build_prompt
-  printf '\n[Agent-Collab Bridge] → %s | rol=%s | modo=%s | ronda=%s/%s\n\n' "$TARGET" "$ROLE" "$MODE" "$ROUND" "$MAX_ROUNDS"
+  if [[ "$TARGET" == "codex" ]]; then
+    model_label="$CODEX_MODEL/$CODEX_EFFORT"
+  else
+    model_label="$CLAUDE_MODEL/$CLAUDE_EFFORT"
+  fi
+  printf '\n[Agent-Collab Bridge] → %s | rol=%s | tarea=%s | token_mode=%s | modelo=%s | ronda=%s/%s\n\n' "$TARGET" "$ROLE" "$MODE" "$TOKEN_MODE" "$model_label" "$ROUND" "$MAX_ROUNDS"
 
   if [[ "$TARGET" == "codex" ]]; then
+    codex_model_args=(--model "$CODEX_MODEL" --config "model_reasoning_effort=$CODEX_EFFORT")
+    if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
+      codex_model_args+=(--config "agents.enabled=false")
+    fi
     if (( ALLOW_WRITE )); then
-      env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
+      env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
     else
-      env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec --ephemeral --cd "$PROJECT_DIR" --sandbox read-only --ask-for-approval never - < "$PROMPT_FILE"
+      env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox read-only --ask-for-approval never - < "$PROMPT_FILE"
     fi
   else
-    if (( ALLOW_WRITE )); then
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p --max-turns 6 --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
+    claude_model_args=(--model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT")
+    if [[ "$TOKEN_MODE" == "ECO" ]]; then
+      claude_read_turns=3
+      claude_write_turns=4
     else
-      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p --max-turns 5 --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
+      claude_read_turns=5
+      claude_write_turns=6
+    fi
+    if (( ALLOW_WRITE )); then
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_write_turns" --permission-mode acceptEdits --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Edit,Write,Grep,Glob" < "$PROMPT_FILE"
+    else
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN AGENT_COLLAB_BRIDGE_CHILD=1 claude -p "${claude_model_args[@]}" --max-turns "$claude_read_turns" --permission-mode plan --permission-prompts none --setting-sources user --strict-mcp-config --tools "Bash,Read,Grep,Glob" < "$PROMPT_FILE"
     fi
   fi
   rm -f "$PROMPT_FILE"
