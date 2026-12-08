@@ -1,7 +1,7 @@
-# Agent-Collab v4.2.0
+# Agent-Collab v4.3.0
 
 [![Validate Agent-Collab](https://github.com/EliacF/Agent-Collab/actions/workflows/validate.yml/badge.svg)](https://github.com/EliacF/Agent-Collab/actions/workflows/validate.yml)
-![Version](https://img.shields.io/badge/version-4.2.0-blue)
+![Version](https://img.shields.io/badge/version-4.3.0-blue)
 ![Installer](https://img.shields.io/badge/installer-Bash-informational)
 
 **Repositorio:** [github.com/EliacF/Agent-Collab](https://github.com/EliacF/Agent-Collab)
@@ -10,7 +10,7 @@ Agent-Collab es un protocolo y conjunto de herramientas locales para Claude Code
 
 La comunicación automática usa los CLI locales y sus sesiones guardadas. No necesita claves API cuando se reutiliza el login de suscripción. No conecta transcripciones privadas entre sesiones ni puede despertar una aplicación Desktop que no exponga un CLI o integración local.
 
-## Qué aporta la v4.2
+## Qué aporta la v4.3
 
 - **Anticomplacencia:** separa problema, objetivo y solución sugerida; comprueba premisas y recomienda alternativas con evidencia.
 - **No programar a ciegas:** las tareas `STANDARD` y `HIGH-RISK` necesitan un diseño completo `READY` antes de delegar tests o implementación.
@@ -21,6 +21,8 @@ La comunicación automática usa los CLI locales y sus sesiones guardadas. No ne
 - **Bridge bidireccional:** Claude Code CLI puede invocar Codex CLI y Codex CLI puede invocar Claude Code CLI.
 - **Control de permisos:** auditoría y planificación en solo lectura; tests e implementación requieren `--allow-write`.
 - **Automatización acotada:** máximo dos rondas, bloqueo de llamadas anidadas y concurrencia, watcher limitado y fallback manual.
+- **TOKEN SAVER ECO:** fija modelos económicos para Claude/Codex, reasoning/effort bajo, una ronda, contexto compacto y agentes secundarios Codex desactivados.
+- **Bloqueo de modelos caros:** ECO rechaza modelos fuera de la lista permitida; BALANCED y UNLOCKED requieren elección explícita.
 - **Instalador conservador:** preserva instrucciones y estado existentes; las actualizaciones requieren opciones explícitas y backups.
 
 ## Flujo de trabajo
@@ -105,6 +107,28 @@ La fuente maestra es `skills/agent-collab/SKILL.md`. Después de editarla, sincr
 bash scripts/sync-skills.sh
 bash scripts/sync-skills.sh --check
 ```
+
+## Modo ahorro de tokens
+
+El bridge utiliza **ECO por defecto**. La configuración queda en `.agent-collab/token-saver.conf`:
+
+- Codex: `gpt-6-luna`, modelo que OpenAI describe como su opción más eficiente para tareas focalizadas; reasoning `low`.
+- Claude Code: alias `haiku`, effort `low`, con fallback fijado a Haiku.
+- Una ronda cruzada por defecto, sin `--watch` ni agentes secundarios Codex.
+- Handoff limitado a 12 KB y diseño a 16 KB; Claude queda limitado a 3 turnos en lectura y 4 en escritura.
+- Si el archivo de configuración solicita un modelo fuera de la lista ECO, el bridge falla antes de invocar el CLI.
+
+Modos disponibles:
+
+| Modo | Política |
+|---|---|
+| `ECO` | Predeterminado; modelos y esfuerzos fijados, una ronda y contexto pequeño |
+| `BALANCED` | Codex Luna/Terra/Sol low/medium y Claude Haiku/Sonnet low/medium; hasta dos rondas si se piden |
+| `UNLOCKED` | Desbloqueo manual para otros modelos y niveles de esfuerzo |
+
+Ejemplo para permitir Sonnet y dos rondas: cambia `TOKEN_MODE=BALANCED`, `CLAUDE_MODEL=sonnet` y `MAX_ROUNDS=2` en `.agent-collab/token-saver.conf`, manteniendo `CLAUDE_EFFORT=low`. Para un despacho puntual, añade `--token-mode BALANCED --max-rounds 2`. Para desactivar expresamente la lista de modelos permitidos, utiliza `--token-mode UNLOCKED`.
+
+**Límite importante:** ECO fija el modelo, reduce razonamiento y contexto y limita llamadas del bridge; no establece un techo exacto universal de tokens o de coste. El consumo final también depende del código y los archivos que haya que inspeccionar y de las tarifas del proveedor. La protección se aplica a los despachos realizados mediante el bridge, no a sesiones Claude/Codex iniciadas manualmente fuera de él.
 
 ## Requisitos
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.3.0] - 2026-12-08
+
+### Ahorro de tokens y control de modelos
+- Añadido TOKEN SAVER con ECO como política predeterminada: Codex `gpt-6-luna`/reasoning low y Claude `haiku`/effort low.
+- El modo ECO rechaza modelos y esfuerzos fuera de su allowlist, limita el bridge a una ronda y bloquea `--watch`.
+- Reducidos los límites de contexto de HANDOFF/DESIGN y los turnos de Claude; desactivados los agentes secundarios de Codex.
+- Añadidos modos BALANCED y UNLOCKED con elección explícita.
+- Añadida configuración segura KEY=VALUE en `.agent-collab/token-saver.conf`; nunca se evalúa como shell.
+- Ampliadas pruebas de bridge e instalación para verificar el pinning de modelos y el bloqueo ECO.
+
+
 ## [4.2.0] - 2026-12-07
 
 ### Pensamiento crítico y diseño previo

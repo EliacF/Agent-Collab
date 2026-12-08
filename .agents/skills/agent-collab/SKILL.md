@@ -1,9 +1,9 @@
 ---
 name: agent-collab
-description: Ingeniería colaborativa Claude Code y Codex con pensamiento crítico, diseño antes de programar, arquitectura frontend/backend por necesidad, contratos compartidos, Test-First, auditoría independiente y automatización local segura.
+description: Ingeniería colaborativa Claude Code y Codex con pensamiento crítico, modo ECO con bloqueo de modelos caros, contexto compacto, diseño antes de programar, Test-First y auditoría independiente.
 ---
 
-# Agent-Collab v4.2 — Design-First, pensamiento crítico y automatización útil
+# Agent-Collab v4.3 — Design-First, Token Saver y automatización útil
 
 ## Objetivo y límites
 
@@ -166,6 +166,20 @@ Roles:
 - `implement`: implementador limitado al diseño y scope; requiere `--allow-write` y diseño `READY` para `STANDARD`/`HIGH-RISK`.
 
 No cuentes una auto-revisión como auditoría independiente. No permitas llamadas anidadas, ciclos ilimitados ni múltiples despachos simultáneos.
+
+## 8.1. Token Saver: colaboración eficiente sin derroche
+
+El bridge usa `ECO` por defecto. Este modo fija Codex en `gpt-6-luna` con reasoning `low` y Claude Code en `haiku` con effort `low`; rechaza otros modelos/efforts, limita el handoff a 12 KB, el diseño a 16 KB y el bridge a una única ronda. También desactiva los agentes secundarios de Codex y limita Claude a 3 turnos de solo lectura o 4 de escritura. `--watch` queda bloqueado en ECO.
+
+- Configuración instalada: `.agent-collab/token-saver.conf`. Es un archivo `KEY=VALUE`; nunca debe cargarse con `source` ni evaluarse como código.
+- `BALANCED` permite Codex Luna/Terra/Sol con reasoning `low/medium` y Claude Haiku/Sonnet con effort `low/medium`. Admite hasta dos rondas si se solicita explícitamente con `--max-rounds 2`.
+- `UNLOCKED` solo se activa por elección explícita (`--token-mode UNLOCKED` o editando el archivo de configuración); permite elegir otros modelos y efforts, pero no aumenta automáticamente el número de rondas.
+- Para cambiar de modo: `bash .agent-collab/bin/bridge.sh --to codex --role audit --token-mode BALANCED`.
+- No delegues la misma inspección dos veces. Pasa rutas, criterios y hallazgos concretos; no vuelques logs, diffs o historiales completos. Reutiliza el resumen del agente anterior y solicita únicamente el delta.
+- La selección del modelo y el effort se fijan en los argumentos del CLI, por encima de valores predeterminados del usuario. La configuración afecta a los despachos hechos por el bridge; las sesiones CLI iniciadas manualmente fuera del bridge no quedan bloqueadas.
+- ECO restringe modelo, esfuerzo y contexto, pero no es un medidor exacto de tokens o coste: el consumo real también depende del tamaño de archivos que el agente necesite abrir y del uso facturado por cada proveedor. No prometas un porcentaje de ahorro ni un límite monetario que el CLI no garantice.
+
+El objetivo es una colaboración de dos agentes con un solo handoff compacto por defecto, no una cadena de revisiones redundantes.
 
 ## 9. Auditoría independiente y disenso con evidencia
 

@@ -51,7 +51,7 @@ ok()   { printf '  [OK]   %s\n' "$1"; }
 warn() { printf '  [WARN] %s\n' "$1"; WARNINGS=$((WARNINGS + 1)); }
 fail() { printf '  [FAIL] %s\n' "$1"; ERRORS=$((ERRORS + 1)); }
 
-printf 'Agent-Collab v4.2 validation: %s\n' "$TARGET"
+printf 'Agent-Collab v4.3 validation: %s\n' "$TARGET"
 
 claude_skill="$TARGET/.claude/skills/agent-collab/SKILL.md"
 codex_skill="$TARGET/.agents/skills/agent-collab/SKILL.md"
@@ -76,6 +76,80 @@ canonical="$TARGET/skills/agent-collab/SKILL.md"
 if [[ -f "$canonical" ]]; then
   cmp -s "$canonical" "$claude_skill" && ok 'canonical/Claude Skill synchronized' || fail 'canonical and Claude Skill differ'
   cmp -s "$canonical" "$codex_skill" && ok 'canonical/Codex Skill synchronized' || fail 'canonical and Codex Skill differ'
+fi
+
+if [[ -f "$TARGET/templates/token-saver.conf" ]]; then
+  token_conf="$TARGET/templates/token-saver.conf"
+elif [[ -f "$TARGET/.agent-collab/token-saver.conf" ]]; then
+  token_conf="$TARGET/.agent-collab/token-saver.conf"
+else
+  token_conf=""
+fi
+if [[ -n "$token_conf" ]]; then
+  grep -q '^TOKEN_MODE=ECO
+
+for file in "$TARGET/scripts/install.sh" "$TARGET/scripts/sync-skills.sh" "$TARGET/scripts/validate.sh" "$TARGET/scripts/bridge.sh" "$TARGET/scripts/preflight.sh" "$TARGET/scripts/design-check.sh" "$TARGET/.agent-collab/bin/bridge.sh" "$TARGET/.agent-collab/bin/preflight.sh" "$TARGET/.agent-collab/bin/design-check.sh"; do
+  if [[ -f "$file" ]]; then
+    if bash -n "$file"; then ok "Bash syntax: ${file#"$TARGET"/}"; else fail "Bash syntax: ${file#"$TARGET"/}"; fi
+  fi
+done
+
+if [[ -d "$TARGET/.git" ]] && command -v git >/dev/null 2>&1; then
+  ok 'Git repository detected'
+  if [[ -n "$(git -C "$TARGET" status --short 2>/dev/null)" ]]; then
+    warn 'working tree contains changes; inspect before commit'
+  else
+    ok 'working tree clean'
+  fi
+else
+  warn 'Git metadata unavailable; Git checks skipped'
+fi
+
+if (( RUN_TESTS )); then
+  for test_file in "$TARGET/tests/test_installer.sh" "$TARGET/tests/test_bridge.sh" "$TARGET/tests/test_design.sh"; do
+    if [[ -f "$test_file" ]]; then
+      if bash "$test_file"; then ok "regression tests: ${test_file#"$TARGET"/}"; else fail "regression tests: ${test_file#"$TARGET"/}"; fi
+    else
+      warn "test not found: ${test_file#"$TARGET"/}; skipped"
+    fi
+  done
+fi
+
+printf '\nSummary: %s error(s), %s warning(s).\n' "$ERRORS" "$WARNINGS"
+(( ERRORS == 0 ))
+ "$token_conf" && ok 'ECO token saver default' || fail 'token saver is not ECO by default'
+  grep -q '^CODEX_MODEL=gpt-6-luna
+
+for file in "$TARGET/scripts/install.sh" "$TARGET/scripts/sync-skills.sh" "$TARGET/scripts/validate.sh" "$TARGET/scripts/bridge.sh" "$TARGET/scripts/preflight.sh" "$TARGET/scripts/design-check.sh" "$TARGET/.agent-collab/bin/bridge.sh" "$TARGET/.agent-collab/bin/preflight.sh" "$TARGET/.agent-collab/bin/design-check.sh"; do
+  if [[ -f "$file" ]]; then
+    if bash -n "$file"; then ok "Bash syntax: ${file#"$TARGET"/}"; else fail "Bash syntax: ${file#"$TARGET"/}"; fi
+  fi
+done
+
+if [[ -d "$TARGET/.git" ]] && command -v git >/dev/null 2>&1; then
+  ok 'Git repository detected'
+  if [[ -n "$(git -C "$TARGET" status --short 2>/dev/null)" ]]; then
+    warn 'working tree contains changes; inspect before commit'
+  else
+    ok 'working tree clean'
+  fi
+else
+  warn 'Git metadata unavailable; Git checks skipped'
+fi
+
+if (( RUN_TESTS )); then
+  for test_file in "$TARGET/tests/test_installer.sh" "$TARGET/tests/test_bridge.sh" "$TARGET/tests/test_design.sh"; do
+    if [[ -f "$test_file" ]]; then
+      if bash "$test_file"; then ok "regression tests: ${test_file#"$TARGET"/}"; else fail "regression tests: ${test_file#"$TARGET"/}"; fi
+    else
+      warn "test not found: ${test_file#"$TARGET"/}; skipped"
+    fi
+  done
+fi
+
+printf '\nSummary: %s error(s), %s warning(s).\n' "$ERRORS" "$WARNINGS"
+(( ERRORS == 0 ))
+ "$token_conf" && ok 'Codex low-cost model configured' || fail 'Codex ECO model mismatch'
 fi
 
 for file in "$TARGET/scripts/install.sh" "$TARGET/scripts/sync-skills.sh" "$TARGET/scripts/validate.sh" "$TARGET/scripts/bridge.sh" "$TARGET/scripts/preflight.sh" "$TARGET/scripts/design-check.sh" "$TARGET/.agent-collab/bin/bridge.sh" "$TARGET/.agent-collab/bin/preflight.sh" "$TARGET/.agent-collab/bin/design-check.sh"; do
