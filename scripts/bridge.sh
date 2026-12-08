@@ -421,7 +421,7 @@ dispatch_once() {
   if [[ "$TARGET" == "codex" ]]; then
     codex_model_args=(--model "$CODEX_MODEL" --config "model_reasoning_effort=$CODEX_EFFORT")
     if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
-      codex_model_args+=(--config "agents.enabled=false" --config "features.multi_agent=false")
+      codex_model_args+=(--config "agents.enabled=false")
     fi
     if (( ALLOW_WRITE )); then
       env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
