@@ -12,7 +12,7 @@ MAX_ROUNDS=1
 MAX_ROUNDS_OVERRIDE=""
 TOKEN_MODE="ECO"
 TOKEN_MODE_OVERRIDE=""
-CODEX_MODEL="gpt-5.4-mini"
+CODEX_MODEL="gpt-6-luna"
 CODEX_EFFORT="low"
 CLAUDE_MODEL="haiku"
 CLAUDE_EFFORT="low"
@@ -185,6 +185,11 @@ fi
 [[ -z "$TOKEN_MODE_OVERRIDE" ]] || TOKEN_MODE="$TOKEN_MODE_OVERRIDE"
 [[ -z "$MAX_ROUNDS_OVERRIDE" ]] || MAX_ROUNDS="$MAX_ROUNDS_OVERRIDE"
 
+# Validate all config-controlled integers before using them in Bash arithmetic.
+is_uint "$ROUND" && (( ROUND >= 1 && ROUND <= 2 )) || fail 1 "--round debe estar entre 1 y 2"
+is_uint "$MAX_ROUNDS" && (( MAX_ROUNDS >= 1 && MAX_ROUNDS <= 2 )) || fail 1 "--max-rounds debe estar entre 1 y 2"
+(( ROUND <= MAX_ROUNDS )) || fail 2 "la ronda solicitada supera el límite configurado"
+
 case "$TOKEN_MODE" in ECO|BALANCED|UNLOCKED) ;; *) fail 1 "token-mode no válido: $TOKEN_MODE" ;; esac
 [[ "$CODEX_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || fail 1 "CODEX_MODEL no es un identificador válido"
 [[ "$CLAUDE_MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || fail 1 "CLAUDE_MODEL no es un identificador válido"
@@ -195,14 +200,14 @@ is_uint "$MAX_DESIGN_BYTES" && (( MAX_DESIGN_BYTES >= 1 && MAX_DESIGN_BYTES <= 4
 
 case "$TOKEN_MODE" in
   ECO)
-    [[ "$CODEX_MODEL" == "gpt-5.4-mini" && "$CODEX_EFFORT" == "low" ]] || fail 1 "ECO bloquea Codex fuera de gpt-5.4-mini con reasoning low"
+    [[ "$CODEX_MODEL" == "gpt-6-luna" && "$CODEX_EFFORT" == "low" ]] || fail 1 "ECO bloquea Codex fuera de gpt-6-luna con reasoning low"
     [[ "$CLAUDE_MODEL" == "haiku" && "$CLAUDE_EFFORT" == "low" ]] || fail 1 "ECO bloquea Claude fuera de Haiku con effort low"
     (( MAX_ROUNDS == 1 )) || fail 1 "ECO limita el bridge a una ronda; usa BALANCED para permitir dos"
     (( MAX_HANDOFF_BYTES <= 12000 && MAX_DESIGN_BYTES <= 16000 )) || fail 1 "ECO limita HANDOFF a 12000 y DESIGN a 16000 bytes"
     (( ! WATCH )) || fail 1 "WATCH está desactivado en ECO para evitar llamadas repetidas"
     ;;
   BALANCED)
-    [[ "$CODEX_MODEL" == "gpt-5.4-mini" ]] || fail 1 "BALANCED permite Codex gpt-5.4-mini; usa UNLOCKED para otro modelo"
+    [[ "$CODEX_MODEL" == "gpt-6-luna" || "$CODEX_MODEL" == "gpt-6.1-terra" || "$CODEX_MODEL" == "gpt-6.2-sol" ]] || fail 1 "BALANCED permite Codex Luna/Terra/Sol; usa UNLOCKED para otro modelo"
     [[ "$CODEX_EFFORT" == "low" || "$CODEX_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Codex a reasoning low/medium"
     [[ "$CLAUDE_MODEL" == "haiku" || "$CLAUDE_MODEL" == "sonnet" ]] || fail 1 "BALANCED permite Claude Haiku/Sonnet; usa UNLOCKED para otro modelo"
     [[ "$CLAUDE_EFFORT" == "low" || "$CLAUDE_EFFORT" == "medium" ]] || fail 1 "BALANCED limita Claude a effort low/medium"
@@ -416,7 +421,7 @@ dispatch_once() {
   if [[ "$TARGET" == "codex" ]]; then
     codex_model_args=(--model "$CODEX_MODEL" --config "model_reasoning_effort=$CODEX_EFFORT")
     if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
-      codex_model_args+=(--config "agents.enabled=false")
+      codex_model_args+=(--config "agents.enabled=false" --config "features.multi_agent=false")
     fi
     if (( ALLOW_WRITE )); then
       env -u OPENAI_API_KEY -u CODEX_API_KEY AGENT_COLLAB_BRIDGE_CHILD=1 codex exec "${codex_model_args[@]}" --ephemeral --cd "$PROJECT_DIR" --sandbox workspace-write --ask-for-approval on-request - < "$PROMPT_FILE"
@@ -425,6 +430,10 @@ dispatch_once() {
     fi
   else
     claude_model_args=(--model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT")
+    if [[ "$TOKEN_MODE" != "UNLOCKED" ]]; then
+      # Override any user fallback chain so a provider outage cannot silently pick a costlier model.
+      claude_model_args+=(--fallback-model haiku)
+    fi
     if [[ "$TOKEN_MODE" == "ECO" ]]; then
       claude_read_turns=3
       claude_write_turns=4
