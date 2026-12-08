@@ -186,7 +186,7 @@ pass 'missing authentication is detected without using API-key environment varia
 # A missing counterpart CLI leaves HANDOFF intact and returns the documented fallback code.
 NO_CLI_BIN="$TMP/no-cli-bin"
 mkdir -p "$NO_CLI_BIN"
-for utility in basename dirname wc tr; do
+for utility in basename dirname wc tr cut sed; do
   ln -s "$(command -v "$utility")" "$NO_CLI_BIN/$utility"
 done
 expect_code 3 env PATH="$NO_CLI_BIN" /bin/bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex
