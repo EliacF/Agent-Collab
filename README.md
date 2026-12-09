@@ -22,6 +22,7 @@ La comunicación automática usa los CLI locales y sus sesiones guardadas. No ne
 - **Control de permisos:** auditoría y planificación en solo lectura; tests e implementación requieren `--allow-write`.
 - **Automatización acotada:** máximo dos rondas, bloqueo de llamadas anidadas y concurrencia, watcher limitado y fallback manual.
 - **TOKEN SAVER ECO:** fija modelos económicos para Claude/Codex, reasoning/effort bajo, una ronda, contexto compacto y agentes secundarios Codex desactivados.
+- **Mapa local interactivo:** la instalación crea `.agent-collab/PROJECT_MAP.html`; `configure-project.sh` añade una revisión Claude en una llamada ECO de solo lectura y muestra el estado si falta autenticación.
 - **Bloqueo de modelos caros:** ECO rechaza modelos fuera de la lista permitida; BALANCED y UNLOCKED requieren elección explícita.
 - **Instalador conservador:** preserva instrucciones y estado existentes; las actualizaciones requieren opciones explícitas y backups.
 
@@ -88,11 +89,15 @@ No se crea un frontend por cada backend de forma automática. Primero se identif
 │   ├── validate.sh
 │   ├── preflight.sh
 │   ├── design-check.sh
+│   ├── project-map.sh
+│   ├── configure-project.sh
 │   └── bridge.sh
 ├── tests/
 │   ├── test_installer.sh
 │   ├── test_bridge.sh
-│   └── test_design.sh
+│   ├── test_design.sh
+│   ├── test_map.sh
+│   └── test_configure.sh
 ├── .github/workflows/validate.yml
 ├── AGENTS.md
 ├── CLAUDE.md
@@ -147,6 +152,16 @@ git clone https://github.com/EliacF/Agent-Collab.git
 cd Agent-Collab
 bash scripts/install.sh --target /ruta/al/proyecto
 ```
+
+Para configurar y pedir la revisión cruzada inicial del mapa:
+
+```bash
+bash scripts/configure-project.sh --target /ruta/al/proyecto
+```
+
+El instalador genera un HTML offline a partir del árbol de archivos y rutas literales verificables. El orquestador envía un único handoff compacto a Claude Code en modo plan/solo lectura con ECO, y adjunta su respuesta al mapa. Si Claude no está instalado o autenticado, conserva el diagrama y registra la revisión como pendiente; no finge que Codex y Claude lo validaron. Reabrir o regenerar el HTML no llama modelos.
+
+El mapa distingue jerarquía de carpetas, referencias literales resueltas y rutas literales sin resolver. Una ruta sin referencia textual no demuestra que un componente esté desconectado en runtime; el mapa no ejecuta el proyecto ni interpreta todas las formas de imports dinámicos. Trata los casos sin aristas como “sin conexión observada” y compruébalos en la revisión.
 
 Instalar en el directorio actual:
 

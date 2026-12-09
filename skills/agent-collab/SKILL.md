@@ -92,6 +92,7 @@ El diseño debe incluir:
 - Antes de delegar `test` o `implement` en modo `STANDARD`/`HIGH-RISK`, ejecuta `design-check.sh`. Debe estar completo y marcado `Estado: READY`.
 - `READY` significa que el agente responsable ha contrastado la propuesta con el repositorio y ha resuelto contradicciones conocidas; no significa que la contraparte ya la haya aprobado.
 - En `HIGH-RISK`, la contraparte debe revisar el diseño antes de cambios de producción. Si no está disponible, declara el bloqueo y no finjas aprobación.
+- En `HIGH-RISK`, registra en `## Decisión y estado` `Revisión independiente: agente, YYYY-MM-DD, READY`; `design-check.sh --mode HIGH-RISK` exige ese registro además de `Estado: READY`. Es una evidencia declarada de revisión, no una prueba criptográfica de identidad.
 - No bloquees cambios `QUICK` por exigir documentación innecesaria.
 
 Si falta información, usa supuestos explícitos cuando sean reversibles y de bajo impacto. Pregunta al usuario solo cuando la respuesta cambie materialmente el diseño, seguridad, coste o resultado. Haz una pregunta concreta, no una encuesta.
@@ -180,6 +181,14 @@ El bridge usa `ECO` por defecto. Este modo fija Codex en `gpt-6-luna` con reason
 - ECO restringe modelo, esfuerzo y contexto, pero no es un medidor exacto de tokens o coste: el consumo real también depende del tamaño de archivos que el agente necesite abrir y del uso facturado por cada proveedor. No prometas un porcentaje de ahorro ni un límite monetario que el CLI no garantice.
 
 El objetivo es una colaboración de dos agentes con un solo handoff compacto por defecto, no una cadena de revisiones redundantes.
+
+## 8.2 Configuración y mapa interactivo con evidencia
+
+Al configurar un proyecto con instalación y revisión cruzada, ejecuta `bash scripts/configure-project.sh --target RUTA` desde el paquete (o `.agent-collab/bin/configure-project.sh` desde el proyecto). Codex genera `.agent-collab/PROJECT_MAP.html` a partir de las rutas reales y referencias literales encontradas; Claude recibe un único handoff breve en modo lectura/ECO para contrastar el mapa y señalar contradicciones. La respuesta se adjunta al HTML. Si Claude no está instalado o autenticado, conserva el mapa y muestra la revisión como pendiente; no inventes aprobación.
+
+El mapa es una inspección estática: una referencia literal sin resolver es una pista para revisar, no prueba de fallo en runtime; no encontrar aristas tampoco prueba que algo esté desconectado. No ejecutes el proyecto ni leas archivos de secretos para generarlo. Abrir o regenerar el HTML no llama modelos; la revisión de Claude solo se solicita durante `configure-project.sh`.
+
+El paquete actual no contiene un host de escritorio Rust, callback de activación gráfica ni contrato de telemetría de Codex/Claude. Una Skill CLI no puede abrir una ventana lateral al activarse. No afirmes que hay contadores por turno/sesión, caché o ahorro medido hasta integrar un host compatible y validar formatos locales de telemetría; ECO es una política de despacho, no un medidor de uso.
 
 ## 9. Auditoría independiente y disenso con evidencia
 

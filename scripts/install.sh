@@ -26,6 +26,7 @@ UPDATE_SKILLS=0
 UPDATE_BRIDGE=0
 UPDATE_TOOLS=0
 DRY_RUN=0
+SKIP_PROJECT_MAP=0
 
 while (($#)); do
   case "$1" in
@@ -40,6 +41,8 @@ while (($#)); do
       UPDATE_TOOLS=1; shift ;;
     --dry-run)
       DRY_RUN=1; shift ;;
+    --skip-project-map)
+      SKIP_PROJECT_MAP=1; shift ;;
     -h|--help)
       usage; exit 0 ;;
     *)
@@ -51,7 +54,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 CANONICAL="$PACKAGE_ROOT/skills/agent-collab/SKILL.md"
 
-for source in "$CANONICAL" "$PACKAGE_ROOT/templates/token-saver.conf" "$PACKAGE_ROOT/CLAUDE.md" "$PACKAGE_ROOT/AGENTS.md" "$PACKAGE_ROOT/scripts/bridge.sh" "$PACKAGE_ROOT/scripts/preflight.sh" "$PACKAGE_ROOT/scripts/design-check.sh"; do
+for source in "$CANONICAL" "$PACKAGE_ROOT/templates/token-saver.conf" "$PACKAGE_ROOT/CLAUDE.md" "$PACKAGE_ROOT/AGENTS.md" "$PACKAGE_ROOT/scripts/bridge.sh" "$PACKAGE_ROOT/scripts/preflight.sh" "$PACKAGE_ROOT/scripts/design-check.sh" "$PACKAGE_ROOT/scripts/project-map.sh" "$PACKAGE_ROOT/scripts/configure-project.sh"; do
   [[ -f "$source" ]] || { echo "ERROR: package file missing: $source" >&2; exit 1; }
 done
 
@@ -59,6 +62,7 @@ if (( DRY_RUN )); then
   printf 'DRY RUN — destino: %s\n' "$TARGET"
   printf 'Se crearán los archivos de Skill que falten en .claude/skills/ y .agents/skills/.\n'
   printf 'Se crearán instrucciones, plantillas y configuración TOKEN SAVER ECO solo cuando no existan.\n'
+  if (( SKIP_PROJECT_MAP )); then printf 'Se omitirá la generación local del mapa (uso interno del configurador conjunto).\n'; else printf 'Se generará un mapa HTML local desde las rutas del proyecto, sin llamadas a modelos.\n'; fi
   if (( UPDATE_SKILLS )); then
     printf 'Las Skills existentes distintas se actualizarían con backup previo.\n'
   else
@@ -205,7 +209,7 @@ else
 fi
 
 # Install/update discovery and design gate helpers. Existing copies need explicit --update-tools.
-for TOOL in preflight.sh design-check.sh; do
+for TOOL in preflight.sh design-check.sh project-map.sh configure-project.sh; do
   TOOL_SOURCE="$PACKAGE_ROOT/scripts/$TOOL"
   TOOL_DEST="$TARGET/.agent-collab/bin/$TOOL"
   assert_no_symlink_parents "$TOOL_DEST"
@@ -228,8 +232,24 @@ for TOOL in preflight.sh design-check.sh; do
   fi
 done
 
+if (( ! SKIP_PROJECT_MAP )); then
+  MAP_OUTPUT="$TARGET/.agent-collab/PROJECT_MAP.html"
+  if [[ -L "$MAP_OUTPUT" ]]; then
+    printf '[PRESERVED] .agent-collab/PROJECT_MAP.html (symlink; refusing to follow it)\n'
+  elif [[ -e "$MAP_OUTPUT" ]]; then
+    printf '[PRESERVED] .agent-collab/PROJECT_MAP.html (use project-map.sh to regenerate)\n'
+  elif bash "$PACKAGE_ROOT/scripts/project-map.sh" --dir "$TARGET" --output "$MAP_OUTPUT"; then
+    printf '[GENERATED] .agent-collab/PROJECT_MAP.html\n'
+  else
+    echo 'ERROR: local project map generation failed; installation files were retained' >&2
+    exit 1
+  fi
+fi
+
 printf '\nAgent-Collab v4.3 instalado/preparado en: %s\n' "$TARGET"
 printf 'Preflight: bash .agent-collab/bin/preflight.sh --dir "%s"\n' "$TARGET"
+printf 'Mapa interactivo: .agent-collab/PROJECT_MAP.html (regenera con .agent-collab/bin/project-map.sh)\n'
+printf 'Configuración + revisión Claude: bash scripts/configure-project.sh --target "%s"\n' "$TARGET"
 printf 'Design gate: bash .agent-collab/bin/design-check.sh --file .agent-collab/DESIGN.md\n'
 printf 'Bridge: bash .agent-collab/bin/bridge.sh --to codex|claude --role audit\n'
 printf 'Nota: revisa e integra los fragmentos de .agent-collab/integrations/ si ya tenías instrucciones propias.\n'

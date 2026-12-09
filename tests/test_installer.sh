@@ -27,6 +27,9 @@ has "$TARGET/.agent-collab/HANDOFF.md"
 has "$TARGET/.agent-collab/MAPA_CODIGO.md"
 has "$TARGET/.agent-collab/LEDGER.md"
 has "$TARGET/.agent-collab/bin/bridge.sh"
+has "$TARGET/.agent-collab/bin/project-map.sh"
+has "$TARGET/.agent-collab/bin/configure-project.sh"
+has "$TARGET/.agent-collab/PROJECT_MAP.html"
 [[ -x "$TARGET/.agent-collab/bin/bridge.sh" ]] || fail "installed bridge is not executable"
 pass "fresh installation"
 
@@ -47,7 +50,7 @@ pass "existing instructions and state preserved"
 printf '%s\n' '# CUSTOM SKILL' > "$TARGET/.claude/skills/agent-collab/SKILL.md"
 bash "$ROOT/scripts/install.sh" --target "$TARGET" >/dev/null
 grep -q 'CUSTOM SKILL' "$TARGET/.claude/skills/agent-collab/SKILL.md" || fail "existing Skill overwritten without opt-in"
-has "$TARGET/.agent-collab/incoming/SKILL-v4.2-claude.md"
+has "$TARGET/.agent-collab/incoming/SKILL-v4.3-claude.md"
 pass "conflicting Skill staged safely"
 
 # Explicit update creates a backup and installs canonical copies.
@@ -61,7 +64,7 @@ pass "explicit Skill update and backup"
 printf '%s\n' '# CUSTOM BRIDGE' > "$TARGET/.agent-collab/bin/bridge.sh"
 bash "$ROOT/scripts/install.sh" --target "$TARGET" >/dev/null
 grep -q 'CUSTOM BRIDGE' "$TARGET/.agent-collab/bin/bridge.sh" || fail "existing bridge overwritten without opt-in"
-has "$TARGET/.agent-collab/incoming/bridge-v4.2.sh"
+has "$TARGET/.agent-collab/incoming/bridge-v4.3.sh"
 bash "$ROOT/scripts/install.sh" --target "$TARGET" --update-bridge >/dev/null
 cmp -s "$ROOT/scripts/bridge.sh" "$TARGET/.agent-collab/bin/bridge.sh" || fail "bridge update did not install canonical script"
 compgen -G "$TARGET/.agent-collab/backups/bridge-*.sh" >/dev/null || fail "bridge backup missing"

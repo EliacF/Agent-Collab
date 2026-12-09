@@ -12,8 +12,9 @@ fail() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }
 expect_code() {
   local expected="$1"; shift
   local actual=0
-  "$@" >/dev/null 2>&1 || actual=$?
-  [[ "$actual" -eq "$expected" ]] || fail "expected exit $expected, got $actual: $*"
+  local output
+  output="$("$@" 2>&1)" || actual=$?
+  [[ "$actual" -eq "$expected" ]] || fail "expected exit $expected, got $actual: $*; output: $output"
 }
 
 printf '# Handoff\nRole: independent reviewer\n' > "$PROJECT/.agent-collab/HANDOFF.md"
@@ -103,6 +104,13 @@ DESIGN
 PATH="$MOCK_BIN:$PATH" bash "$PROJECT/.agent-collab/bin/bridge.sh" --to codex --role audit >/dev/null
 grep -q -- '--sandbox read-only' "$MOCK_ARGS" || { echo '[FAIL] installed bridge did not discover project root' >&2; exit 1; }
 grep -q 'Role: independent reviewer' "$MOCK_PROMPT" || { echo '[FAIL] installed bridge did not find project HANDOFF.md' >&2; exit 1; }
+printf '# Separate map review\nReview only this generated graph.\n' > "$PROJECT/.agent-collab/MAP_REVIEW.md"
+PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --role plan --handoff-name MAP_REVIEW.md --omit-design >/dev/null
+grep -q 'Separate map review' "$MOCK_PROMPT" || fail 'bridge ignored the named handoff'
+if grep -q 'INICIO DEL DISEÑO' "$MOCK_PROMPT"; then fail 'bridge attached design after --omit-design'; fi
+expect_code 1 env PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --handoff-name ../outside.md
+expect_code 1 env PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --role implement --omit-design --allow-write
+pass 'named handoffs stay inside .agent-collab and preserve the default handoff'
 
 # Codex audit uses read-only sandbox and only receives the compact handoff/metadata.
 : > "$MOCK_ARGS"
@@ -156,7 +164,7 @@ pass 'missing authentication is detected without using API-key environment varia
 # A missing counterpart CLI leaves HANDOFF intact and returns the documented fallback code.
 NO_CLI_BIN="$TMP/no-cli-bin"
 mkdir -p "$NO_CLI_BIN"
-for utility in basename dirname wc tr; do
+for utility in basename dirname wc tr grep sed cut; do
   ln -s "$(command -v "$utility")" "$NO_CLI_BIN/$utility"
 done
 expect_code 3 env PATH="$NO_CLI_BIN" /bin/bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex
@@ -179,11 +187,11 @@ pass 'concurrent dispatch is blocked'
 # Watch mode dispatches at most the configured two rounds after a handoff change.
 : > "$MOCK_COUNTER"
 : > "$MOCK_ARGS"
-PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --watch --watch-interval 1 --watch-timeout 5 --max-rounds 2 > "$TMP/watch-output" 2>&1 &
+PATH="$MOCK_BIN:$PATH" bash "$ROOT/scripts/bridge.sh" --dir "$PROJECT" --to codex --watch --watch-interval 1 --watch-timeout 5 --max-rounds 2 --token-mode BALANCED > "$TMP/watch-output" 2>&1 &
 WATCH_PID=$!
 sleep 1
 printf '\nUpdated handoff for round two\n' >> "$PROJECT/.agent-collab/HANDOFF.md"
-wait "$WATCH_PID" || fail 'watch command failed'
+wait "$WATCH_PID" || { cat "$TMP/watch-output" >&2; fail 'watch command failed'; }
 [[ "$(wc -l < "$MOCK_ARGS" | tr -d '[:space:]')" -eq 2 ]] || fail 'watch mode did not dispatch exactly two bounded rounds'
 pass 'watch mode detects handoff changes and respects max rounds'
 

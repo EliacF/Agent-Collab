@@ -63,8 +63,14 @@ for heading in "${required[@]}"; do
 done
 
 decision_body="$(extract_section '## Decisión y estado')"
-printf '%s\n' "$decision_body" | grep -Eiq 'Estado:[[:space:]]*READY\b' || fail 'design status must be Estado: READY in the decision section before test/implementation dispatch'
+printf '%s\n' "$decision_body" | grep -Eiq 'Estado:\*{0,2}[[:space:]]*READY\b' || fail 'design status must be Estado: READY in the decision section before test/implementation dispatch'
 pass 'design status is READY'
+
+if [[ "$MODE" == "HIGH-RISK" ]]; then
+  printf '%s\n' "$decision_body" | grep -Eiq 'Revisi[oó]n independiente:[[:space:]]*[^,]+,[[:space:]]*[0-9]{4}-[0-9]{2}-[0-9]{2},[[:space:]]*READY\b' \
+    || fail 'HIGH-RISK design requires an independent READY review record: Revisión independiente: agente, YYYY-MM-DD, READY'
+  pass 'HIGH-RISK independent READY review recorded'
+fi
 
 # A missing UI/API is allowed only when the design documents why it is not applicable.
 ui_body="$(extract_section '## Frontend e interfaz')"

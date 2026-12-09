@@ -21,6 +21,8 @@ WATCH=0
 WATCH_INTERVAL=2
 WATCH_TIMEOUT=0
 PROJECT_DIR=""
+HANDOFF_NAME="HANDOFF.md"
+OMIT_DESIGN=0
 MAX_HANDOFF_BYTES=12000
 MAX_DESIGN_BYTES=16000
 
@@ -43,6 +45,8 @@ Options:
   --watch              Wait for HANDOFF.md changes (disabled in ECO mode).
   --watch-interval N   Polling interval in seconds (1-30; default: 2).
   --watch-timeout N    Watch limit in seconds (0 = wait until changed or Ctrl+C).
+  --handoff-name NAME  Read a different regular Markdown handoff from .agent-collab/.
+  --omit-design        Do not attach DESIGN.md to this read-only handoff.
   -h, --help           Show this help.
 
 Exit codes:
@@ -91,6 +95,11 @@ while (($#)); do
     --dir)
       (($# >= 2)) || fail 1 "--dir requiere una ruta"
       PROJECT_DIR="$2"; shift 2 ;;
+    --handoff-name)
+      (($# >= 2)) || fail 1 "--handoff-name requiere un nombre de archivo"
+      HANDOFF_NAME="$2"; shift 2 ;;
+    --omit-design)
+      OMIT_DESIGN=1; shift ;;
     --mode)
       (($# >= 2)) || fail 1 "--mode requiere un valor"
       MODE="$2"; shift 2 ;;
@@ -134,6 +143,9 @@ is_uint "$WATCH_TIMEOUT" || fail 1 "watch-timeout debe ser un entero no negativo
 if (( ALLOW_WRITE )) && [[ "$ROLE" == "audit" || "$ROLE" == "plan" ]]; then
   fail 1 "audit/plan son siempre de solo lectura; usa --role test o implement para solicitar escritura"
 fi
+if (( OMIT_DESIGN )) && [[ "$ROLE" != "audit" && "$ROLE" != "plan" ]]; then
+  fail 1 "--omit-design solo se permite para roles de lectura"
+fi
 if [[ "$ROLE" == "implement" || "$ROLE" == "test" ]] && (( ! ALLOW_WRITE )); then
   fail 1 "el rol $ROLE requiere --allow-write explícito"
 fi
@@ -145,7 +157,8 @@ fi
 [[ -d "$PROJECT_DIR" ]] || fail 1 "no existe el directorio del proyecto: $PROJECT_DIR"
 PROJECT_DIR="$(cd -- "$PROJECT_DIR" && pwd -P)"
 COLLAB_DIR="$PROJECT_DIR/.agent-collab"
-HANDOFF_FILE="$COLLAB_DIR/HANDOFF.md"
+[[ "$HANDOFF_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.md$ ]] || fail 1 "--handoff-name acepta solo un nombre .md simple"
+HANDOFF_FILE="$COLLAB_DIR/$HANDOFF_NAME"
 DESIGN_FILE="$COLLAB_DIR/DESIGN.md"
 
 [[ -d "$COLLAB_DIR" && ! -L "$COLLAB_DIR" ]] || fail 1 "no existe .agent-collab o es un enlace simbólico"
@@ -305,7 +318,7 @@ file_fingerprint() {
 }
 
 build_prompt() {
-  local git_status git_stat role_rules token_rules snapshot_bytes design_bytes
+  local git_status git_stat role_rules token_rules snapshot_bytes design_bytes design_context
   [[ -f "$HANDOFF_FILE" && ! -L "$HANDOFF_FILE" ]] || fail 6 "HANDOFF.md dejó de ser un archivo regular"
   SNAPSHOT_FILE="$(mktemp "$COLLAB_DIR/.bridge-handoff.XXXXXX")"
   chmod 600 "$SNAPSHOT_FILE"
@@ -324,20 +337,25 @@ build_prompt() {
     UNLOCKED)
       token_rules='El usuario ha desactivado manualmente el bloqueo económico; aun así evita trabajo duplicado y contexto irrelevante.' ;;
   esac
+  if (( OMIT_DESIGN )); then
+    design_context='Usa únicamente el handoff indicado como contexto principal y abre solo archivos concretos necesarios para este rol.'
+  else
+    design_context='Usa HANDOFF y DESIGN como contexto principal; abre únicamente archivos concretos necesarios para este rol.'
+  fi
 
   case "$ROLE" in
     audit)
-      role_rules='Actúa como auditor independiente de solo lectura. No edites código, tests, HANDOFF.md ni LEDGER.md. Inspecciona el diff real (`git diff` y `git diff --cached`) y los archivos relevantes; no abras `.env` ni archivos de secretos. Devuelve APROBADO, APROBADO_CON_RESERVAS, RECHAZADO o BLOQUEADO; lista hallazgos con severidad, archivo/línea, escenario, impacto y evidencia. Distingue defectos demostrados de hipótesis y preferencias.' ;;
+      role_rules='Actúa como auditor independiente de solo lectura. No edites código, tests, el archivo de handoff ni LEDGER.md. Inspecciona el diff real (`git diff` y `git diff --cached`) y los archivos relevantes; no abras `.env` ni archivos de secretos. Devuelve APROBADO, APROBADO_CON_RESERVAS, RECHAZADO o BLOQUEADO; lista hallazgos con severidad, archivo/línea, escenario, impacto y evidencia. Distingue defectos demostrados de hipótesis y preferencias.' ;;
     plan)
       role_rules='Actúa como arquitecto/planificador adversarial de solo lectura. No aceptes la solución solicitada por cortesía: identifica premisas no demostradas, objetivos confundidos con soluciones y requisitos ausentes. Propón al menos dos enfoques cuando haya una decisión real, compara trade-offs y recomienda uno. Define actores/flujos, arquitectura, límites, contratos, criterios de aceptación y test plan. Determina qué capacidades necesitan UI y cuáles son API/background sin frontend; no inventes una interfaz.' ;;
     test)
       role_rules='Actúa como tester independiente, no como autor del código de producción. Contrasta los tests con el diseño y los contratos. No modifiques módulos de producción. Escribe o ejecuta únicamente pruebas/fixtures dentro del scope y comunica comandos y resultados reales. No debilites tests para fabricar un pase.' ;;
     implement)
-      role_rules='Implementa únicamente el scope acordado en HANDOFF.md y el diseño READY. No improvises arquitectura ni inventes contratos. Sigue Test-First. Backend y frontend deben respetar API/types/contracts compartidos; no crees frontend para servicios que no lo necesitan. Si el diseño está contradicho por el repositorio, detente y reporta evidencia en vez de programar a ciegas. No alteres ni debilites tests para ocultar defectos. No edites HANDOFF.md ni LEDGER.md: devuelve un informe compacto por stdout para que el agente llamante registre el resultado.' ;;
+      role_rules='Implementa únicamente el scope acordado en el archivo de handoff y el diseño READY. No improvises arquitectura ni inventes contratos. Sigue Test-First. Backend y frontend deben respetar API/types/contracts compartidos; no crees frontend para servicios que no lo necesitan. Si el diseño está contradicho por el repositorio, detente y reporta evidencia en vez de programar a ciegas. No alteres ni debilites tests para ocultar defectos. No edites el archivo de handoff ni LEDGER.md: devuelve un informe compacto por stdout para que el agente llamante registre el resultado.' ;;
   esac
 
   DESIGN_SNAPSHOT_FILE=""
-  if [[ -f "$DESIGN_FILE" && ! -L "$DESIGN_FILE" ]]; then
+  if [[ -f "$DESIGN_FILE" && ! -L "$DESIGN_FILE" ]] && (( ! OMIT_DESIGN )); then
     DESIGN_SNAPSHOT_FILE="$(mktemp "$COLLAB_DIR/.bridge-design.XXXXXX")"
     chmod 600 "$DESIGN_SNAPSHOT_FILE"
     cp "$DESIGN_FILE" "$DESIGN_SNAPSHOT_FILE"
@@ -356,7 +374,7 @@ Despacho: agente=$TARGET | rol=$ROLE | modo=$MODE | token_mode=$TOKEN_MODE | ron
 
 POLÍTICA DE TOKENS:
 - $token_rules
-- Usa HANDOFF y DESIGN como contexto principal; abre únicamente archivos concretos necesarios para este rol.
+- $design_context
 - No vuelques historiales, repositorios completos, logs completos ni diffs completos en la respuesta.
 - Si falta contexto esencial, identifica el archivo o dato puntual; no amplíes la búsqueda indiscriminadamente.
 
@@ -378,11 +396,11 @@ $git_status
 Resumen del diff (no contiene el diff completo):
 $git_stat
 
---- INICIO DEL CONTENIDO DE .agent-collab/HANDOFF.md ---
+--- INICIO DEL CONTENIDO DE .agent-collab/$HANDOFF_NAME ---
 HEADER
     cat "$SNAPSHOT_FILE"
     cat <<'FOOTER'
---- FIN DEL CONTENIDO DE HANDOFF.md ---
+--- FIN DEL CONTENIDO DEL HANDOFF ---
 FOOTER
     if [[ -n "$DESIGN_SNAPSHOT_FILE" ]]; then
       cat <<'DESIGN_HEADER'
