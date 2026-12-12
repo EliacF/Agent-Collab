@@ -124,26 +124,54 @@ En AC-MODEL-HTML-013, Claude confirmó por el bridge Haiku/low (código 0) la ca
 
 El mapa de este repositorio se regeneró con 100 nodos y 290 relaciones textuales observadas. Claude revisó el flujo de generación con Haiku/low y confirmó el filtro, la selección de nodos, el funcionamiento offline y el aviso visible cuando no hay revisión. La configuración exige ahora el marcador y una cita `ruta:línea`; una salida CLI vacía o incompleta no se inserta en el HTML.
 
-## Qué aporta la v4.4
+## Mejoras detalladas de la versión 4.4.0
 
-- **Anticomplacencia:** separa problema, objetivo y solución sugerida; comprueba premisas y recomienda alternativas con evidencia.
-- **No programar a ciegas:** las tareas `STANDARD` y `HIGH-RISK` necesitan un diseño completo `READY` antes de delegar tests o implementación.
-- **Preflight automático:** reconoce manifests, estructura, indicios de frontend/backend, tests y estado Git sin ejecutar el proyecto ni leer secretos.
-- **Frontend solo cuando corresponde:** las capacidades visibles para personas necesitan un flujo de interfaz; APIs, workers y procesos de fondo no reciben una UI artificial.
-- **Contratos antes de paralelizar:** backend y frontend acuerdan API, tipos, eventos y estados antes de dividir el trabajo.
-- **Test-First por capas:** dominio, API/contrato, UI, integración y end-to-end según el impacto real.
-- **Bridge bidireccional:** Claude Code CLI puede invocar Codex CLI y Codex CLI puede invocar Claude Code CLI.
-- **Control de permisos:** auditoría y planificación en solo lectura; tests e implementación requieren `--allow-write`.
-- **Colaboración acotada:** una consulta cruzada previa por tarea no trivial, bloqueo de llamadas anidadas y concurrencia, ID de respuesta correlacionado y fallback CLI cuando el plugin no está disponible. Las rondas extra del bridge son una capacidad manual; no son el flujo predeterminado.
-- **TOKEN SAVER ECO:** fija Codex en `gpt-6.2-sol`/reasoning `low`; Claude usa Haiku para investigación/redacción y Sonnet para código/tests, ambos con effort `low`; limita el bridge a una ronda y mantiene compacto el contexto.
-- **Mapa local interactivo:** `configure-project.sh` genera primero `.agent-collab/PROJECT_MAP.html`, agrupado por áreas/tipos con búsqueda, catálogo paginado, enlaces a archivos y vínculos documentales observados; después incorpora la revisión Haiku de Claude. El mapa local permanece disponible aunque falle el bridge y el comando conserva el código de error.
-- **Guía HTML conjunta bajo petición:** `scripts/generate-skill-guide.sh` requiere los informes de Claude y Codex y actualiza `examples/agent-collab-skill.html` de forma atómica; no se ejecuta al cargar la Skill ni en cada despacho.
-- **Modelo Claude obligatorio:** investigación/redacción usa Haiku; código/tests usa Sonnet. El bridge fija el modelo por tarea y no configura un fallback automático; si el modelo no está disponible, el despacho falla en vez de cambiar de familia. Opus, Fable u otro modelo fuera de Haiku/Sonnet exige consentimiento para ese despacho, `--allow-premium-claude`, UNLOCKED y confirmación interactiva en terminal.
-- **Instalador conservador:** preserva instrucciones y estado existentes; las actualizaciones requieren opciones explícitas y backups.
-- **Coordinación Codex→Claude:** `.agent-collab/CANAL.md` separa las secciones de respuesta; `.agent-collab/REGISTRO.md` guarda el índice append-only. Codex planifica y prueba; Claude implementa solo órdenes con ID y alcance explícitos, sin tocar tests.
-- **Comandos nativos por CLI:** Claude ofrece `/agent-collab:audit`, `/agent-collab:test`, `/agent-collab:implement`, `/agent-collab:continue` y `/agent-collab:ask-codex`; Codex ofrece `$agent-collab-audit`, `$agent-collab-test`, `$agent-collab-implement`, `$agent-collab-continue`, `$agent-collab-map` y `$agent-collab-status`. Ambos usan el router local `ac.sh` para correlacionar ID, resultado y estado.
-- **Continuación con checkpoint:** `ac.sh continue --id AC-...` empaqueta el último handoff y la respuesta en un archivo nuevo con el mismo ID, rol y modo; preserva respuestas previas y cambios parciales. Es una nueva llamada con contexto resumido, no una reanudación del transcript de modelo ni una forma de evitar cuotas o límites.
-- **Validación ECO por destinatario:** solo se valida el modelo del agente que se ejecuta. ECO fuerza Luna/low para Codex y la selección Haiku o Sonnet/low para Claude; una preferencia del agente contrario no bloquea la comunicación.
+La versión 4.4.0 mejora el flujo completo de trabajo compartido: primero descubre y diseña, después fija contratos y permisos, y finalmente coordina implementación, pruebas y revisión. Las herramientas siguen siendo locales y usan las sesiones CLI ya autenticadas.
+
+### Coordinación y comandos
+
+- **Router común (`scripts/ac.sh`):** reúne `audit`, `research`, `plan`, `test`, `implement`, `review`, `continue`, `map` y `status`. `map` y `status` son locales y no llaman a un modelo; los demás crean un handoff nuevo, llaman al bridge y registran el resultado.
+- **Skills y comandos nativos:** Claude Code instala comandos `/agent-collab:*`; Codex instala skills `$agent-collab-*`. Ambos usan el mismo router, canal y registro, con nombres adaptados a cada CLI.
+- **Consulta cruzada con límites claros:** en una tarea no trivial se consulta una vez a la contraparte antes de la primera respuesta sustantiva. Cada turno lleva un ID; se bloquean llamadas anidadas y no se presume que escribir en el canal despierte otra sesión.
+- **Responsabilidades explícitas:** Codex investiga, define el alcance, prepara y ejecuta pruebas, revisa e integra. Claude implementa solo una orden vigente y devuelve su evaluación de riesgos. Auditoría y planificación son de solo lectura; `test` e `implement` requieren autorización de escritura.
+- **Continuación por checkpoint:** `continue --id AC-...` crea archivos nuevos con el mismo ID, rol y modo, y añade el último handoff y resultado como contexto resumido. No sobrescribe intentos previos ni reanuda el transcript interno del modelo; tampoco evita cuotas o límites de la CLI.
+
+Ejemplos del router instalado:
+
+```bash
+bash .agent-collab/bin/ac.sh --to claude audit --message 'Revisa la orden vigente e identifica riesgos.'
+bash .agent-collab/bin/ac.sh --to claude implement --mode STANDARD --message 'Implementa la orden vigente con el ID AC-...'
+bash .agent-collab/bin/ac.sh --to claude continue --id AC-... --message 'Continúa desde el último checkpoint.'
+bash .agent-collab/bin/ac.sh map
+bash .agent-collab/bin/ac.sh status
+```
+
+### Descubrimiento, diseño y calidad
+
+- **Preflight sin ejecutar el proyecto:** resume manifests, estructura, señales de frontend/backend, contratos, tests y estado Git. No ejecuta builds ni lee `.env` o secretos.
+- **Diseño antes de delegar:** las tareas `STANDARD` y `HIGH-RISK` requieren un diseño completo en estado `READY` antes de delegar implementación o tests. El gate revisa estructura y estado; el agente responsable contrasta la propuesta con el código.
+- **Decisiones de interfaz y contratos:** se diseña UI cuando una persona necesita usar la capacidad. Para APIs, workers e integraciones de fondo puede no aplicar. Si backend y frontend colaboran, se fijan primero API, tipos, eventos, errores y estados compartidos.
+- **Test-First por impacto:** se eligen pruebas de dominio, API/contrato, interfaz, integración o extremo a extremo según el recorrido afectado. Codex mantiene la responsabilidad de las pruebas y verifica el cambio después de la implementación.
+
+### Modelos, permisos y recuperación
+
+- **ECO valida el destinatario real:** una preferencia guardada para Codex no bloquea una consulta a Claude, ni se usa para escoger el modelo de Claude. ECO fija Codex en `gpt-6-luna` con reasoning `low`; para Claude usa Haiku/low en investigación y redacción y Sonnet/low en código.
+- **Contexto acotado:** ECO usa una ronda por despacho y límites de tamaño para handoff y diseño. Las llamadas adicionales son explícitas; no se inicia un ciclo automático entre agentes.
+- **Sin cambio silencioso de modelo Claude:** si Haiku o Sonnet no está disponible, el despacho falla en vez de cambiar de familia. Modelos premium requieren consentimiento explícito y modo `UNLOCKED`.
+- **Permisos y fallos visibles:** plan/audit permanecen en solo lectura; las tareas de escritura piden `--allow-write`. Las respuestas incompletas, errores de CLI y bloqueos se registran como pendientes, sin presentarlos como éxitos.
+
+### Compatibilidad e instalación
+
+- **Rutas Windows y WSL:** `path-utils.sh` convierte rutas absolutas Windows con `cygpath` en Git Bash o `wslpath` en WSL. Las rutas pueden incluir espacios; se recomienda escribirlas con `/` al invocar Bash desde PowerShell.
+- **Instalación conservadora:** crea skills, comandos, instrucciones y helpers que falten; preserva instrucciones y estado existentes. Las actualizaciones requieren opciones explícitas y guardan backups.
+- **Sin credenciales nuevas:** el bridge reutiliza las sesiones CLI locales. No guarda API keys ni requiere dependencias pesadas.
+
+### Mapa y documentación visual
+
+- **Mapa local interactivo:** `configure-project.sh` genera `.agent-collab/PROJECT_MAP.html` antes de solicitar la revisión opcional de Claude. Incluye agrupación, búsqueda, catálogo paginado y enlaces a archivos; queda disponible aunque falle el bridge.
+- **Guía HTML bajo petición:** `scripts/generate-skill-guide.sh` toma informes revisados de Claude y Codex y actualiza `examples/agent-collab-skill.html` mediante escritura atómica. No contacta modelos y no se ejecuta al cargar una Skill ni en despachos ordinarios.
+
+Para verificar la copia de las Skills y la instalación del paquete, ejecuta `bash scripts/sync-skills.sh --check` y `bash scripts/validate.sh --tests`.
 
 ## Flujo de trabajo
 
@@ -240,13 +268,13 @@ bash scripts/sync-skills.sh --check
 
 El bridge utiliza **ECO por defecto**. La configuración queda en `.agent-collab/token-saver.conf`:
 
-- Codex: `gpt-6.2-sol`, opción general para trabajo diario; reasoning `low`. En cualquier modo el bridge limita Codex a Luna/Terra/Sol y effort `low/medium`. Un modelo fuera de esa familia requiere `UNLOCKED`, `--allow-premium-codex` y confirmación interactiva por despacho; no se permite effort alto/máximo.
+- Codex: ECO fija `gpt-6-luna` con reasoning `low`. BALANCED permite Luna/Terra/Sol con reasoning `low/medium`; un modelo fuera de esa familia requiere `UNLOCKED`, `--allow-premium-codex` y confirmación interactiva por despacho. No se permite effort alto/máximo.
 - Claude Code: Haiku/low para investigación y redacción; Sonnet/low para código y tests. El bridge aplica la regla por tarea sin configurar un fallback idéntico (Claude Code lo rechaza); si el modelo no está disponible, falla sin cambiar de familia.
 - Una ronda cruzada por defecto, sin `--watch` ni agentes secundarios Codex.
 - Handoff limitado a 12 KB y diseño a 16 KB; Claude queda limitado a 3 turnos en lectura y 4 en escritura.
 - `CLAUDE_MODEL` no puede cambiar la selección por tarea. El bridge ignora esa preferencia para los despachos normales y fija Haiku o Sonnet según `--work-kind`.
 
-En instalaciones existentes, el instalador conserva `.agent-collab/token-saver.conf`. Si ECO aún indica `CODEX_MODEL=gpt-6-luna`, actualízalo a `gpt-6.2-sol` después de confirmar que tu cuenta y CLI tienen ese modelo disponible.
+En instalaciones existentes, el instalador conserva `.agent-collab/token-saver.conf`. En ECO, el bridge aplica el modelo `gpt-6-luna` aunque el archivo guardado tenga otra preferencia; revisa la configuración solo si quieres cambiar el modo de ahorro de tokens.
 
 Modos disponibles:
 
@@ -295,7 +323,7 @@ flowchart LR
 - En Windows, usa Git Bash; el instalador convierte rutas absolutas `C:\...` y `C:/...` con `cygpath`. En WSL convierte rutas Windows con `wslpath`. También puedes pasar la ruta POSIX nativa del entorno.
 - Git es recomendable para obtener estado y metadatos de cambios.
 - Para bridge automático: `codex` y/o `claude` instalados en el mismo entorno y autenticados con sus sesiones locales.
-- Para el modelo ECO `gpt-6.2-sol`, Codex CLI debe ser 0.166 o posterior. Si Windows tiene un shim `codex` antiguo y un `codex.exe` más nuevo, el bridge prefiere este último y convierte la ruta del proyecto para ese ejecutable.
+- Para usar `gpt-6.2-sol` en modo BALANCED, Codex CLI debe ser 0.166 o posterior. Si Windows tiene un shim `codex` antiguo y un `codex.exe` más nuevo, el bridge prefiere este último y convierte la ruta del proyecto para ese ejecutable.
 - Codex usa `codex login` y el acceso de ChatGPT; Claude Code usa `claude auth login` y la sesión claude.ai.
 - No se instalan dependencias pesadas ni se requieren API keys al reutilizar esas sesiones.
 
