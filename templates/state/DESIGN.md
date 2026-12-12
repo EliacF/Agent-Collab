@@ -57,5 +57,5 @@ Divide en tareas pequeñas y ordenadas. Define dependencias, dueño, archivos pe
 - **Alternativas consideradas:** al menos dos cuando exista una decisión arquitectónica real; si no, explica por qué la solución directa es suficiente.
 - **Premisa inicial cuestionada:** qué parte de la petición se confirmó, corrigió o descartó.
 - **Solución elegida y trade-offs:** por qué supera a las alternativas.
-- **Revisión independiente:** hallazgos de Claude/Codex o PENDIENTE.
+- **Revisión independiente:** agente, YYYY-MM-DD, READY/CHANGES_REQUESTED/PENDING.
 - **Estado:** DRAFT (usar `READY` solo al completar el diseño y resolver bloqueos).

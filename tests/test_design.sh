@@ -46,7 +46,9 @@ El cambio no modifica datos históricos; se verifica con la prueba de compatibil
 Primero tests, después normalización del servicio y finalmente integración de pantalla y verificación.
 
 ## Decisión y estado
-Se elige una normalización dentro del servicio existente para evitar una nueva capa innecesaria. Estado: READY.
+Se elige una normalización dentro del servicio existente para evitar una nueva capa innecesaria.
+- **Revisión independiente:** Claude, 2026-12-09, READY.
+- **Estado:** READY
 DESIGN
 
 pass() { printf '[PASS] %s\n' "$1"; }
@@ -54,10 +56,20 @@ fail() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }
 
 bash "$ROOT/scripts/design-check.sh" --file "$PROJECT/.agent-collab/DESIGN.md" --mode STANDARD >/dev/null || fail 'valid design did not pass'
 pass 'complete READY design accepted'
+sed 's/Se elige una normalización/Se cubre todo el recorrido con una normalización/' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/spanish-todo.md"
+bash "$ROOT/scripts/design-check.sh" --file "$TMP/spanish-todo.md" --mode STANDARD >/dev/null || fail 'Spanish prose containing "todo" was misread as a placeholder'
+pass 'Spanish word todo is not treated as an unresolved TODO placeholder'
 
-sed 's/Estado: READY/Estado: DRAFT/' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/draft.md"
+bash "$ROOT/scripts/design-check.sh" --file "$PROJECT/.agent-collab/DESIGN.md" --mode HIGH-RISK >/dev/null || fail 'HIGH-RISK design with independent READY review was rejected'
+pass 'HIGH-RISK design requires and accepts a dated independent READY review'
+
+sed 's/READY/DRAFT/g' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/draft.md"
 if bash "$ROOT/scripts/design-check.sh" --file "$TMP/draft.md" >/dev/null 2>&1; then fail 'DRAFT design passed'; fi
 pass 'DRAFT design blocked'
+
+sed '/Revisión independiente:/d' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/high-risk-no-review.md"
+if bash "$ROOT/scripts/design-check.sh" --file "$TMP/high-risk-no-review.md" --mode HIGH-RISK >/dev/null 2>&1; then fail 'HIGH-RISK design without independent review passed'; fi
+pass 'HIGH-RISK design without independent review blocked'
 
 sed '/## API y contratos/,$d' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/missing-section.md"
 if bash "$ROOT/scripts/design-check.sh" --file "$TMP/missing-section.md" >/dev/null 2>&1; then fail 'design with missing sections passed'; fi

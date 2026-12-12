@@ -7,10 +7,17 @@
 .agent-collab/backups/
 .agent-collab/incoming/
 .agent-collab/bin/
+.agent-collab/DESIGN.md
+.agent-collab/DESIGN-PANEL.md
+.agent-collab/USAGE-EVENT-v1.md
+.agent-collab/HANDOFF.md
 
 # Local transient bridge state
 .agent-collab/.bridge.lock/
 .agent-collab/.bridge-prompt.*
 .agent-collab/.bridge-handoff.*
 .agent-collab/PREFLIGHT.md
+.agent-collab/PROJECT_MAP.html
+.agent-collab/MAP_REVIEW_HANDOFF-*.md
+.agent-collab/MAP_REVIEW_RESULT-*.md
 .agent-collab/.bridge-design.*

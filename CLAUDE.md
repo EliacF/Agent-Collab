@@ -1,4 +1,4 @@
-# Agent-Collab v4.2
+# Agent-Collab v4.4
 
 Para trabajo no trivial, utiliza la Skill `agent-collab` en `.claude/skills/agent-collab/SKILL.md`.
 
@@ -9,3 +9,4 @@ Para trabajo no trivial, utiliza la Skill `agent-collab` en `.claude/skills/agen
 - Aplica Test-First, revisión independiente y automatización Claude↔Codex cuando aporte valor.
 - Conserva cambios del usuario; no ejecutes operaciones destructivas, despliegues ni `git push` sin autorización específica.
 - Distingue hechos, inferencias, supuestos, pruebas ejecutadas y pendientes.
+- Canal Codex↔Claude: lee `.agent-collab/CANAL.md`. En tareas no triviales bajo Agent-Collab, consulta una vez a la contraparte antes de la primera respuesta sustantiva y conserva el ID. Codex investiga, planifica, prueba e integra; Claude implementa órdenes vigentes y nunca modifica ni ejecuta tests; ambos evalúan fases distintas. Claude consulta desde sesión principal, nunca desde subproceso del bridge. Registra cada evento en `.agent-collab/REGISTRO.md`.

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Configuración y funcionamiento de Agent-Collab entre Claude Code y Codex.">
+  <title>Agent-Collab · Claude Code y Codex</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #172033;
+      background: #f3f5f9;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink-soft: #526078;
+      --line: #dce2ec;
+      --blue: #3156a6;
+      --green: #17684d;
+      --purple: #5a3ea6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(940px, calc(100% - 32px)); margin: 48px auto; }
+    header { margin-bottom: 24px; }
+    .eyebrow { color: var(--blue); font-size: .78rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; letter-spacing: -.04em; }
+    header p { max-width: 700px; color: var(--ink-soft); font-size: 1.08rem; line-height: 1.6; }
+    .setup, .agent-card, .evidence { border: 1px solid var(--line); border-radius: 18px; background: #fff; padding: 24px; }
+    .setup { margin-bottom: 18px; }
+    h2 { margin: 0 0 14px; font-size: 1.25rem; }
+    h3 { margin: 0 0 12px; font-size: 1.1rem; }
+    ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; padding-left: 1.25rem; }
+    li { padding-left: 4px; line-height: 1.5; }
+    li::marker { color: var(--blue); font-weight: 750; }
+    code { overflow-wrap: anywhere; border-radius: 6px; background: #f0f3f8; padding: .12em .35em; font-size: .9em; }
+    .directions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .agent-card p { color: var(--ink-soft); line-height: 1.55; }
+    .direction { min-height: 3.2em; }
+    .command { margin: 16px 0; }
+    .limits { margin: 12px 0 0; padding-left: 1.2rem; color: var(--ink-soft); line-height: 1.55; }
+    .evidence { margin-top: 18px; border-color: #b7ddcd; background: #f5fbf8; }
+    .evidence strong { color: var(--green); }
+    .work-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    .work-tabs button { border: 1px solid var(--line); border-radius: 999px; background: #f0f3f8; color: #172033; padding: 9px 14px; font: inherit; font-weight: 650; cursor: pointer; }
+    .work-tabs button[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .work-panel { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fbfcfe; }
+    .work-panel[hidden] { display: none; }
+    .work-panel h3 { margin-bottom: 6px; }
+    .reports { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 18px; }
+    .report-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fbfcfe; }
+    .report-card[data-author="claude"] h3 { color: var(--blue); }
+    .report-card[data-author="codex"] h3 { color: var(--purple); }
+    .report-card pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: .85rem; line-height: 1.5; }
+    footer { margin-top: 18px; color: var(--ink-soft); font-size: .9rem; }
+    @media (max-width: 650px) {
+      main { margin: 28px auto; }
+      .setup, .agent-card, .evidence { padding: 19px; }
+      ol, .directions, .reports { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">Protocolo de trabajo</div>
+      <h1>Agent-Collab</h1>
+      <p>Coordina Claude Code y Codex con sesiones autenticadas, órdenes acotadas y un bridge que devuelve cada respuesta al agente que inició la llamada.</p>
+    </header>
+
+    <section class="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Configúralo antes de trabajar</h2>
+      <ol>
+        <li>Sincroniza e instala la skill: <code>bash scripts/sync-skills.sh</code> y <code>bash scripts/install.sh --target /ruta/proyecto</code>.</li>
+        <li>Abre el proyecto en ambos agentes. Confirma <code>claude auth status</code> y <code>codex.exe login status</code> en Git Bash de Windows (<code>codex login status</code> en otros entornos).</li>
+        <li>Verifica la instalación con <code>bash scripts/sync-skills.sh --check</code> y <code>bash scripts/validate.sh --tests</code>.</li>
+        <li>Para generar el mapa interactivo con revisión real de Claude, ejecuta <code>bash .agent-collab/bin/configure-project.sh --target .</code> desde el proyecto. Desde PowerShell hacia Bash, pasa rutas Windows con barras <code>/</code>, por ejemplo <code>'C:/Users/name/project'</code>.</li>
+      </ol>
+      <p>El bridge usa el proyecto de <code>--dir</code> como directorio de trabajo de cada CLI. En el proyecto instalado ejecuta <code>.agent-collab/bin/bridge.sh</code>; desde el paquete usa <code>scripts/bridge.sh --dir /ruta/proyecto</code>.</p>
+    </section>
+
+    <div class="directions">
+      <section class="agent-card" data-author="codex" aria-labelledby="codex-title">
+        <h3 id="codex-title">Codex → Claude Code</h3>
+        <p class="direction">Desde la raíz de un proyecto instalado, Codex define alcance y criterios, crea un handoff único y solicita planificación o implementación. Claude responde por el bridge; Codex integra y verifica.</p>
+        <p class="command"><code>bash .agent-collab/bin/bridge.sh --to claude --role plan --mode QUICK --token-mode ECO --round 1 --handoff-name FROM_CODEX-C-123.md --omit-design</code></p>
+        <p class="direction">Desde el paquete fuente, usa <code>bash scripts/bridge.sh --dir /ruta/al/proyecto --to claude --role plan --mode QUICK --token-mode ECO --round 1 --handoff-name FROM_CODEX-C-123.md --omit-design</code>.</p>
+        <ul class="limits">
+          <li>Los roles de lectura no escriben; implementar requiere orden explícita y permiso de escritura.</li>
+          <li>La suite local valida el contrato con CLIs simulados; el intercambio autenticado se verifica por separado.</li>
+        </ul>
+      </section>
+
+      <section class="agent-card" data-author="claude" aria-labelledby="claude-title">
+        <h3 id="claude-title">Claude Code ↔ Codex (plan/audit)</h3>
+        <p class="direction">Desde una sesión principal e independiente de Claude Code en un proyecto instalado, puedes pedir una aclaración a Codex y recibir su respuesta en stdout.</p>
+        <p class="command"><code>bash .agent-collab/bin/bridge.sh --to codex --role plan --mode QUICK --token-mode ECO --round 1 --handoff-name FROM_CLAUDE-C-123.md --omit-design</code></p>
+        <ul class="limits">
+          <li>Codex conserva la decisión final y el alcance.</li>
+          <li>Llamadas anidadas desde un subproceso del bridge quedan bloqueadas.</li>
+          <li>Claude espera una orden nueva antes de ampliar implementación.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="setup" aria-labelledby="model-map-title">
+      <h2 id="model-map-title">Modelo por trabajo y mapa colaborativo</h2>
+      <p>El bridge fuerza <strong>Haiku/low</strong> para investigación y redacción, y <strong>Sonnet/low</strong> para código y tests. Selecciona un tipo de trabajo para ver el comando recomendado:</p>
+      <div class="work-tabs" role="tablist" aria-label="Tipo de trabajo Claude">
+        <button id="research-tab" type="button" role="tab" aria-selected="true" aria-controls="research-panel" tabindex="0">Investigar o redactar</button>
+        <button id="code-tab" type="button" role="tab" aria-selected="false" aria-controls="code-panel" tabindex="-1">Programar o probar</button>
+      </div>
+      <section class="work-panel" id="research-panel" role="tabpanel" aria-labelledby="research-tab">
+        <h3>Claude Haiku/low</h3>
+        <p>Para investigación, planificación, auditoría de solo lectura y redacción:</p>
+        <code>bash .agent-collab/bin/bridge.sh --to claude --role plan --work-kind research --token-mode ECO --round 1</code>
+      </section>
+      <section class="work-panel" id="code-panel" role="tabpanel" aria-labelledby="code-tab" hidden>
+        <h3>Claude Sonnet/low</h3>
+        <p>Para implementar código asignado; el modo estándar requiere un diseño en estado READY:</p>
+        <code>bash .agent-collab/bin/bridge.sh --to claude --role implement --work-kind code --allow-write --mode QUICK --token-mode ECO --round 1</code>
+      </section>
+      <p>Opus, Fable y modelos fuera de Haiku/Sonnet requieren consentimiento explícito para ese despacho.</p>
+      <p><strong>Mapa interactivo del proyecto:</strong> instala con <code>bash scripts/install.sh --target /ruta/proyecto</code> o actualízalo con <code>bash .agent-collab/bin/configure-project.sh --target .</code>. El resultado es <code>.agent-collab/PROJECT_MAP.html</code>. Claude lo revisa con Haiku/low; su respuesta se incorpora solo si termina con código 0, incluye <code>AC-MAP-REVIEW: COMPLETO</code> y cita una fuente con <code>Evidencia: ruta:línea</code>. Si no, el mapa local queda disponible y la revisión pendiente (código 8).</p>
+      <p>Esta guía del paquete y el mapa del proyecto son archivos distintos. Activar la Skill no ejecuta scripts. Cuando se solicite esta guía colaborativa, guarda la respuesta completa de Claude y la síntesis verificada de Codex en dos informes Markdown y ejecuta <code>bash scripts/generate-skill-guide.sh --claude-report .agent-collab/CLAUDE_GUIDE_REPORT.md --codex-report .agent-collab/CODEX_GUIDE_REPORT.md</code> desde la raíz del paquete. El generador no llama modelos ni se ejecuta en cada comunicación. La instalación crea el mapa del proyecto solo si no existe. Ejecuta <code>configure-project.sh</code> para regenerarlo y solicitar la revisión real de Claude; si la revisión falla, conserva el mapa local y deja el estado pendiente. El mapa muestra inventario, filtro, nodos seleccionables y revisión; no ejecuta el proyecto ni lee secretos.</p>
+      <p><strong>Si no aparece el mapa:</strong> al lanzar <code>scripts/configure-project.sh</code> desde el paquete se usan sus helpers fuente actuales, aunque el proyecto conserve un bridge antiguo. Si lo lanzas desde el proyecto instalado, actualiza helpers con <code>bash /ruta/al/paquete/scripts/install.sh --target . --update-bridge --update-tools</code>; se guardan respaldos. En PowerShell usa rutas con barras <code>/</code> al pasarlas a Bash. La generación local ocurre antes de contactar con Claude.</p>
+      <p><strong>Revisión cruzada:</strong> el marcador y la cita de Claude prueban que respondió, no que cada conclusión sea correcta. Codex contrasta las afirmaciones con las líneas fuente; si encuentra una contradicción, solicita una aclaración breve y conserva ambas respuestas en el registro.</p>
+    </section>
+
+    <section class="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Comprobación real en este entorno</h2>
+      <p><strong>Codex → Claude:</strong> la orden AC-README-VERIFY-002 devolvió una revisión de Claude sobre las rutas del bridge y una corrección HTML; despacho BALANCED completado con código 0.</p>
+      <p><strong>Claude → Codex:</strong> desde una sesión principal, Claude envió el handoff AC-README-003 y recibió la respuesta real de Codex en stdout; bridge completado con código 0. Codex respondió al contenido, pero no repitió el token literal de acuse, por lo que la correlación estricta quedó pendiente.</p>
+      <p><strong>Diagnóstico conjunto AC-MODEL-HTML-013:</strong> Claude confirmó con Haiku/low y bridge exit 0 que la guía de la Skill ya viene en <code>examples/</code>; activarla no ejecuta scripts. <code>configure-project.sh</code> genera el mapa interactivo <code>PROJECT_MAP.html</code>. Codex añadió instrucciones explícitas para distinguirlos y regenerar el mapa. El intento anterior agotó turnos y quedó marcado como incompleto.</p>
+      <p><strong>Revisión del mapa AC-MAP-HTML-014:</strong> Claude confirmó que el HTML se crea offline, filtra por ruta y permite seleccionar nodos para ver evidencia; sin revisión válida, muestra un aviso y no finge aprobación. Codex regeneró <code>.agent-collab/PROJECT_MAP.html</code> con 100 nodos y 290 relaciones textuales observadas. La revisión se adjuntó tras comprobar su marcador y cita.</p>
+      <p>El CLI nativo usado es <code>codex-cli 0.174.0-alpha.17</code>. Un intento ECO previo agotó el límite de tres turnos y no se cuenta como intercambio completado.</p>
+    </section>
+
+    <section class="evidence" aria-labelledby="reports-title">
+      <h2 id="reports-title">Última evidencia aportada por cada agente</h2>
+      <p>Cada panel muestra el informe tal como lo entregó su agente. Codex contrasta las afirmaciones de Claude con el repositorio antes de tratarlas como verificadas; sin ese contraste, no se presentan como equivalentes.</p>
+      <div class="reports">
+        <section class="report-card" data-author="claude" aria-labelledby="claude-report-title">
+          <h3 id="claude-report-title">Claude</h3>
+          <pre>__CLAUDE_REPORT__</pre>
+        </section>
+        <section class="report-card" data-author="codex" aria-labelledby="codex-report-title">
+          <h3 id="codex-report-title">Codex</h3>
+          <pre>__CODEX_REPORT__</pre>
+        </section>
+      </div>
+    </section>
+
+    <footer>El canal compartido registra contexto, pero no despierta sesiones. Cada dirección necesita un CLI autenticado en el entorno que inicia el despacho. Generado por <code>scripts/generate-skill-guide.sh</code>; no edites este archivo a mano.</footer>
+  </main>
+  <script>
+    (() => {
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const select = (tab, focus = false) => {
+        for (const item of tabs) {
+          const active = item === tab;
+          item.setAttribute('aria-selected', String(active));
+          item.tabIndex = active ? 0 : -1;
+          document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+        }
+        if (focus) tab.focus();
+      };
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', event => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            const step = event.key === 'ArrowRight' ? 1 : -1;
+            select(tabs[(index + step + tabs.length) % tabs.length], true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
