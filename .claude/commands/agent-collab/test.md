@@ -1,0 +1,1 @@
+Las pruebas pertenecen a Codex en el protocolo Agent-Collab. No edites ni ejecutes tests desde Claude. Si se solicita validar algo, prepara el handoff concreto y llama a Codex desde la sesión principal mediante `bash .agent-collab/bin/ac.sh --to codex test --message '...'`; si esta ejecución ya es un subproceso bridge, responde `BLOQUEADO` y devuelve el motivo al coordinador.

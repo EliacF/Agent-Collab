@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/path-utils.sh"
 if [[ "$(basename -- "$SCRIPT_DIR")" == bin && "$(basename -- "$(dirname -- "$SCRIPT_DIR")")" == .agent-collab ]]; then
   DEFAULT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
 else
@@ -31,6 +32,7 @@ while (($#)); do
     *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+TARGET="$(agent_collab_normalize_path "$TARGET")"
 [[ -d "$TARGET" ]] || { echo "ERROR: target directory not found: $TARGET" >&2; exit 2; }
 TARGET="$(cd -- "$TARGET" && pwd -P)"
 ERRORS=0
@@ -47,7 +49,7 @@ if [[ -f "$claude_skill" ]]; then
   grep -q '^name: agent-collab$' "$claude_skill" && ok 'Skill metadata' || fail 'invalid/missing Skill metadata'
   grep -Fq '## 1. Anticomplacencia' "$claude_skill" && ok 'anti-sycophancy policy' || fail 'anti-sycophancy section missing'
   grep -Fq '## 4. Design-First' "$claude_skill" && ok 'design-first gate' || fail 'design-first section missing'
-  grep -Fq '## 8. Automatización Claude Code' "$claude_skill" && ok 'cross-agent automation policy' || fail 'cross-agent automation section missing'
+  grep -Fq '## 8. Coordinación Codex ↔ Claude' "$claude_skill" && grep -Fq 'consulta cruzada antes de la primera respuesta sustantiva' "$claude_skill" && grep -Fq 'máximo una consulta previa' "$claude_skill" && ok 'bounded pre-response cross-agent workflow' || fail 'cross-agent coordination policy missing consultation or turn limit'
   grep -Fq '## 8.2 Configuración y mapa interactivo' "$claude_skill" && ok 'evidence-based project map workflow' || fail 'project map workflow missing'
 fi
 if [[ -f "$claude_skill" && -f "$codex_skill" ]]; then
@@ -65,11 +67,24 @@ done
 if [[ -n "$token_conf" ]]; then
   grep -qx 'TOKEN_MODE=ECO' "$token_conf" && ok 'ECO token saver default' || fail 'token saver is not ECO by default'
   grep -qx 'CODEX_MODEL=gpt-6-luna' "$token_conf" && ok 'Codex ECO model configured' || fail 'Codex ECO model mismatch'
+  grep -qx 'CLAUDE_MODEL=haiku' "$token_conf" && ok 'Claude defaults to Haiku' || fail 'Claude model must default to Haiku'
+  grep -qx 'CLAUDE_EFFORT=low' "$token_conf" && ok 'Claude effort defaults to low' || fail 'Claude effort must default to low'
 else
   warn 'token-saver.conf not found; installed projects may not include package templates'
 fi
 
-scripts=(install.sh sync-skills.sh validate.sh bridge.sh preflight.sh design-check.sh project-map.sh configure-project.sh)
+bridge="$TARGET/scripts/bridge.sh"
+if [[ -f "$bridge" ]]; then
+  grep -Fq '[[ "$CLAUDE_MODEL" == "haiku" || "$CLAUDE_MODEL" == "sonnet" ]]' "$bridge" && ok 'Claude bridge model allowlist' || fail 'Claude bridge must allowlist Haiku/Sonnet'
+  grep -Fq 'research|writing) CLAUDE_MODEL="haiku"' "$bridge" && grep -Fq 'code) CLAUDE_MODEL="sonnet"' "$bridge" && ok 'Claude model is enforced by work kind' || fail 'Claude work-kind model routing is missing'
+  if grep -Fq 'claude_model_args+=(--fallback-model' "$bridge"; then fail 'Claude bridge must not pass an identical primary/fallback model'; else ok 'Claude dispatch has no invalid duplicate fallback'; fi
+  grep -Fq '[[ "$CLAUDE_EFFORT" == "low" || "$CLAUDE_EFFORT" == "medium" ]]' "$bridge" && ok 'Claude bridge effort limit' || fail 'Claude bridge must limit effort to low/medium'
+  grep -Fq '[[ -t 0 ]]' "$bridge" && ok 'Premium Claude requires an interactive terminal' || fail 'Premium Claude must require interactive consent'
+else
+  warn 'scripts/bridge.sh not found; Claude model enforcement cannot be checked'
+fi
+
+scripts=(install.sh sync-skills.sh validate.sh bridge.sh preflight.sh design-check.sh project-map.sh configure-project.sh path-utils.sh ask-claude.sh ac.sh generate-skill-guide.sh)
 for name in "${scripts[@]}"; do
   file="$TARGET/scripts/$name"
   if [[ -f "$file" ]]; then
@@ -91,7 +106,7 @@ else
 fi
 
 if (( RUN_TESTS )); then
-  for test_file in "$TARGET/tests/test_installer.sh" "$TARGET/tests/test_bridge.sh" "$TARGET/tests/test_design.sh" "$TARGET/tests/test_map.sh" "$TARGET/tests/test_configure.sh"; do
+  for test_file in "$TARGET/tests/test_installer.sh" "$TARGET/tests/test_bridge.sh" "$TARGET/tests/test_design.sh" "$TARGET/tests/test_map.sh" "$TARGET/tests/test_configure.sh" "$TARGET/tests/test_skill_guide.sh" "$TARGET/tests/test_coordination.sh" "$TARGET/tests/test_commands.sh"; do
     if [[ -f "$test_file" ]]; then
       bash "$test_file" && ok "regression tests: ${test_file##*/}" || fail "regression tests: ${test_file##*/}"
     else

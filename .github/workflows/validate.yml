@@ -18,7 +18,7 @@ jobs:
         run: bash scripts/sync-skills.sh --check
 
       - name: Check shell syntax
-        run: bash -n scripts/install.sh scripts/sync-skills.sh scripts/validate.sh scripts/bridge.sh scripts/preflight.sh scripts/design-check.sh scripts/project-map.sh scripts/configure-project.sh tests/*.sh
+        run: bash -n scripts/install.sh scripts/sync-skills.sh scripts/validate.sh scripts/bridge.sh scripts/preflight.sh scripts/design-check.sh scripts/project-map.sh scripts/configure-project.sh scripts/path-utils.sh scripts/ask-claude.sh scripts/ac.sh scripts/generate-skill-guide.sh tests/*.sh
 
       - name: Validate package and installer
         run: bash scripts/validate.sh --tests

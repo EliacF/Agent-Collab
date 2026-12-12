@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/path-utils.sh"
 
 ROOT="$PWD"
 OUTPUT=""
@@ -25,6 +27,8 @@ while (($#)); do
     *) fail "unknown argument: $1" ;;
   esac
 done
+ROOT="$(agent_collab_normalize_path "$ROOT")"
+if [[ -n "$OUTPUT" ]]; then OUTPUT="$(agent_collab_normalize_path "$OUTPUT")"; fi
 [[ -d "$ROOT" ]] || fail "project directory not found: $ROOT"
 ROOT="$(cd -- "$ROOT" && pwd -P)"
 

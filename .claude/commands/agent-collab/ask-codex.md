@@ -1,0 +1,1 @@
+Prepara una consulta breve y de solo lectura para Codex con el ID actual. Crea un handoff nuevo que incluya objetivo y pregunta concreta, y ejecuta `bash .agent-collab/bin/ac.sh --to codex research --message '...'`. No llames el bridge desde un subproceso, no envíes secretos ni sobrescribas `HANDOFF.md`. Devuelve la salida real con el mismo ID y declara el código de salida.

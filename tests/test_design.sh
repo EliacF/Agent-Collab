@@ -56,6 +56,9 @@ fail() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }
 
 bash "$ROOT/scripts/design-check.sh" --file "$PROJECT/.agent-collab/DESIGN.md" --mode STANDARD >/dev/null || fail 'valid design did not pass'
 pass 'complete READY design accepted'
+sed 's/Se elige una normalización/Se cubre todo el recorrido con una normalización/' "$PROJECT/.agent-collab/DESIGN.md" > "$TMP/spanish-todo.md"
+bash "$ROOT/scripts/design-check.sh" --file "$TMP/spanish-todo.md" --mode STANDARD >/dev/null || fail 'Spanish prose containing "todo" was misread as a placeholder'
+pass 'Spanish word todo is not treated as an unresolved TODO placeholder'
 
 bash "$ROOT/scripts/design-check.sh" --file "$PROJECT/.agent-collab/DESIGN.md" --mode HIGH-RISK >/dev/null || fail 'HIGH-RISK design with independent READY review was rejected'
 pass 'HIGH-RISK design requires and accepts a dated independent READY review'

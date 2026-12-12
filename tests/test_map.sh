@@ -23,6 +23,16 @@ OUT="$TMP/project-map.html"
 bash "$ROOT/scripts/project-map.sh" --dir "$PROJECT" --output "$OUT"
 [[ -s "$OUT" ]] || { echo '[FAIL] diagram was not generated' >&2; exit 1; }
 grep -q 'Mapa interactivo del proyecto' "$OUT" || { echo '[FAIL] interactive map title missing' >&2; exit 1; }
+grep -q 'group-list' "$OUT" || { echo '[FAIL] grouped project navigation missing' >&2; exit 1; }
+grep -q 'id="zoom-in"' "$OUT" || { echo '[FAIL] zoom controls missing from relationship diagram' >&2; exit 1; }
+grep -q "svg.addEventListener('pointermove'" "$OUT" || { echo '[FAIL] diagram cannot be panned with pointer input' >&2; exit 1; }
+if command -v node >/dev/null 2>&1; then
+  sed -n '/^<script>$/,/^<\/script>/p' "$OUT" | sed '1d;$d' > "$TMP/map.js"
+  node --check "$TMP/map.js" || { echo '[FAIL] generated diagram JavaScript is invalid' >&2; exit 1; }
+fi
+grep -q 'file-list' "$OUT" || { echo '[FAIL] searchable file catalog missing' >&2; exit 1; }
+grep -q 'Abrir archivo local' "$OUT" || { echo '[FAIL] local file links missing' >&2; exit 1; }
+grep -q 'Vínculos salientes' "$OUT" || { echo '[FAIL] relationship details missing' >&2; exit 1; }
 grep -q 'scripts/run.sh' "$OUT" || { echo '[FAIL] source file missing from map' >&2; exit 1; }
 grep -q 'docs/missing.md' "$OUT" || { echo '[FAIL] unresolved literal reference missing' >&2; exit 1; }
 grep -q 'docs/guide.md' "$OUT" || { echo '[FAIL] resolved reference missing' >&2; exit 1; }
@@ -33,17 +43,20 @@ if grep -q 'SECRET-SENTINEL\|node_modules/pkg' "$OUT"; then
 fi
 grep -q 'Evidencia:' "$OUT" || { echo '[FAIL] evidence labels missing' >&2; exit 1; }
 grep -q 'rutas sin resolver' "$OUT" || { echo '[FAIL] unresolved paths are not surfaced' >&2; exit 1; }
-grep -q 'sin conexión textual observada · runtime sin verificar' "$OUT" || { echo '[FAIL] map omits explicit runtime health limitation' >&2; exit 1; }
-grep -q 'menciona ruta sin resolver · revisar' "$OUT" || { echo '[FAIL] map omits source health review status' >&2; exit 1; }
+grep -q 'No se encontraron referencias salientes' "$OUT" || { echo '[FAIL] map omits the empty relationship state' >&2; exit 1; }
+grep -q 'Ruta sin resolver' "$OUT" || { echo '[FAIL] map omits unresolved reference status' >&2; exit 1; }
 REPORT="$TMP/review.md"
 printf 'Claude review: <script>alert(1)</script>\n' > "$REPORT"
 bash "$ROOT/scripts/project-map.sh" --dir "$PROJECT" --output "$OUT" --review-report "$REPORT"
 grep -q '&lt;script&gt;alert(1)&lt;/script&gt;' "$OUT" || { echo '[FAIL] review report was not safely embedded' >&2; exit 1; }
 if grep -q '<script>alert(1)</script>' "$OUT"; then echo '[FAIL] review report injected markup' >&2; exit 1; fi
 mkdir "$TMP/real-output"
-ln -s "$TMP/real-output" "$TMP/output-link"
-if bash "$ROOT/scripts/project-map.sh" --dir "$PROJECT" --output "$TMP/output-link/blocked.html" >/dev/null 2>&1; then
-  echo '[FAIL] map followed a symlink output parent' >&2
-  exit 1
+if ln -s "$TMP/real-output" "$TMP/output-link" 2>/dev/null && [[ -L "$TMP/output-link" ]]; then
+  if bash "$ROOT/scripts/project-map.sh" --dir "$PROJECT" --output "$TMP/output-link/blocked.html" >/dev/null 2>&1; then
+    echo '[FAIL] map followed a symlink output parent' >&2
+    exit 1
+  fi
+else
+  echo '[SKIP] this Windows environment cannot create POSIX symlinks; symlink guard not exercised'
 fi
 echo '[PASS] local interactive map records evidence and unresolved references without reading excluded data'

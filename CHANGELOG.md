@@ -1,5 +1,38 @@
 # Changelog
 
+## [Unreleased]
+
+### Agent-Collab v4.4 — router y continuación por checkpoint
+- ECO ahora enruta y valida el modelo según el agente destinatario; una preferencia almacenada para Codex no impide una consulta a Claude, y Codex en ECO se fuerza a Luna/low.
+- Añadido `scripts/ac.sh` para comandos comunes de auditoría, investigación, plan, test, implementación, revisión, continuación, mapa y estado. Cada despacho obtiene un handoff y respuesta nuevos, conserva el ID y registra el evento sin tocar `HANDOFF.md`.
+- Añadido `continue --id AC-...`: nuevo despacho con los últimos fragmentos de handoff/respuesta, mismo rol y modo; deja los artefactos anteriores intactos. Se documenta que no reanuda el transcript ni sortea cuotas/turnos de las CLI.
+- Instalador instala skills de tarea para Codex y slash commands agrupados `/agent-collab:*` para Claude; conserva los existentes y puede respaldar su actualización mediante `--update-skills`.
+- El mapa detecta ahora el router y sus skills/comandos instalables al dibujar conexiones.
+- Añadidas pruebas de enrutamiento cruzado, adaptadores nativos, registro, mapa local y continuidad por checkpoint.
+- Claude revisó el diseño AC-CONSULTA-20261211T124231Z-297 y detectó un fallo real de ECO que quedó cubierto por una regresión.
+
+### Colaboración Claude ↔ Codex por turnos
+- Las Skills consultan una vez a la contraparte antes de responder sustantivamente en tareas no triviales.
+- Definido el flujo Codex investiga y prueba, Claude implementa y autoevalúa; ambos evalúan fases distintas sin ciclos automáticos.
+- `ask-claude.sh` incluye ID de consulta y formato de acuse para correlacionar el turno.
+- Añadida prueba focal del protocolo, sincronización de Skills y recepción del acuse.
+- Claude alcanzó su límite de sesión antes de implementar; Codex completó el cambio.
+
+### Rutas multiplataforma
+- Normalizadas rutas Windows con `cygpath` en Git Bash y `wslpath` en WSL antes de leer o escribir destinos.
+- Aplicada la conversión a instalación, configuración, bridge, preflight, mapa, validación y comprobación de diseño.
+- Añadidas regresiones con rutas Windows que contienen espacios.
+- Cambiado `codex exec` a `--config approval_policy=...` para mantener las políticas sin usar el flag que codex-cli 0.142.4 rechaza.
+- Verificado el flujo Codex del bridge con pruebas simuladas para lectura (`never`) y escritura (`on-request`), manteniendo sus sandboxes.
+- Documentado el canal compartido Codex→Claude: Codex planifica, ordena, prueba e integra; Claude implementa solo el alcance ordenado y no toca pruebas.
+- Habilitada la consulta inversa Claude→Codex desde sesiones principales, sin permitir llamadas anidadas desde el bridge.
+- ECO usa `gpt-6.2-sol` con reasoning low, validado con el CLI autenticado disponible; `gpt-6-luna` no estaba en el catálogo de esa cuenta.
+- Bridge detecta un shim Codex no ejecutable en WSL y recurre a `codex.exe`; desactiva agentes secundarios con `--disable multi_agent`.
+- Enrutamiento obligatorio de Claude por trabajo: Haiku para investigación/redacción y Sonnet para código/tests; el fallback permanece en la familia elegida incluso si la preferencia del archivo de configuración difiere.
+- El configurador genera el mapa HTML antes de llamar a Claude y conserva ese artefacto cuando el bridge falla; la revisión solo se adjunta cuando es válida.
+- La Skill documenta diagnóstico de fallos de comunicación, códigos de salida, respuesta incompleta por límite de turnos y reintentos basados en causa raíz.
+- Añadidas regresiones para selección de modelo por trabajo, fallback y persistencia del mapa interactivo ante fallo Claude.
+
 ## [4.3.0] - 2026-12-08
 
 ### Ahorro de tokens y control de modelos

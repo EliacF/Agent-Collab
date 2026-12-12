@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/path-utils.sh"
+
 FILE=".agent-collab/DESIGN.md"
 MODE="STANDARD"
 usage() {
@@ -25,6 +28,7 @@ while (($#)); do
     *) fail "unknown argument: $1" ;;
   esac
 done
+FILE="$(agent_collab_normalize_path "$FILE")"
 case "$MODE" in STANDARD|HIGH-RISK) ;; *) fail "mode must be STANDARD or HIGH-RISK" ;; esac
 [[ -f "$FILE" && ! -L "$FILE" ]] || fail "design file missing, not regular, or symlink: $FILE"
 
@@ -56,7 +60,11 @@ for heading in "${required[@]}"; do
   grep -Fqx "$heading" "$FILE" || fail "missing section: $heading"
   body="$(extract_section "$heading" | sed '/^[[:space:]]*$/d')"
   [[ ${#body} -ge 18 ]] || fail "section is empty or too short: $heading"
-  if printf '%s\n' "$body" | grep -Eiq '\[(completar|por definir|pendiente|rellenar)[^]]*\]|\b(TODO|TBD)\b|PENDIENTE DE COMPLETAR'; then
+  if printf '%s\n' "$body" | grep -Eiq '\[(completar|por definir|pendiente|rellenar)[^]]*\]|PENDIENTE DE COMPLETAR'; then
+    fail "unresolved placeholder in section: $heading"
+  fi
+  # Keep English TODO/TBD checks case-sensitive: Spanish prose often says "todo".
+  if printf '%s\n' "$body" | grep -Eq '\b(TODO|TBD)\b'; then
     fail "unresolved placeholder in section: $heading"
   fi
   pass "section completed: ${heading#\#\# }"
